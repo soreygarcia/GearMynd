@@ -3,7 +3,7 @@ import type { Both } from './content';
 import { bentAxle, cylinder, gauge, hose, pump, pushRod, tank, tee, valve } from './airparts';
 import { t } from './i18n';
 import { gearDistance, gearRadius, meshAngle, U, type Point } from './mech';
-import { axle, beam, beamTo, gear, label, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
+import { axle, beam, beamTo, gear, label, measure, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
 import type { View } from './stage';
 
 export interface Step {
@@ -100,6 +100,8 @@ export const lessons: Lesson[] = [
     name: ['The axle', 'El eje'],
     steps: [
       { text: ['This is an axle. Look at its end: it is a cross.', 'Este es un eje. Mira su punta: es una cruz.'], view: { yaw: 0.75, pitch: 0.35 }, parts: () => [axle(320, 200, 0, 5)] },
+      { text: ['Measure it with the dots of a brick. It covers 5 dots, so it is a 5.', 'Mídelo con los puntos de un bloque. Tapa 5 puntos: es un eje de 5.'], view: { yaw: 0.12, pitch: 0.5 }, parts: () => measure(5, 8) },
+      { text: ['No dots? Use a beam and count the holes. Same number!', '¿No tienes puntos? Usa una viga y cuenta los agujeros. ¡Da lo mismo!'], view: { yaw: 0.12, pitch: 0.5 }, parts: () => measure(5, 8, true) },
       { text: ['In a round hole, it spins and the beam stays still.', 'En un agujero redondo, el eje gira y la viga se queda quieta.'], view: { yaw: 0.7, pitch: 0.3 }, parts: (time) => [beam(240, 200, 0, 5), axle(320, 200, 0.5, 4, time * 1.5, 'in')] },
       { text: ['In a cross hole, it grips. The axle and the gear turn together.', 'En un agujero en cruz, agarra. El eje y el engranaje giran juntos.'], view: { yaw: 0.7, pitch: 0.3 }, parts: (time) => [gear(320, 200, 0, 24, time * 1.2, 'out'), axle(320, 200, 0.5, 4, time * 1.2, 'in')] },
       {

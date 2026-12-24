@@ -103,7 +103,7 @@ function renderTopbar() {
   const start = `<a href="#start" ${route.startsWith('start') ? 'aria-current="page"' : ''}>${t('Start here', 'Empieza aquí')}</a>`;
   const tabs = start + (Object.keys(categories) as Category[]).map((key) => {
     const { name, route: to } = categories[key];
-    return `<a href="#${to}" ${route === to || concept?.cat === key ? 'aria-current="page"' : ''}>${say(name)}</a>`;
+    return `<a href="#${to}" ${route === to || concept?.cat === key || (route === 'ruler' && key === 'piece') ? 'aria-current="page"' : ''}>${say(name)}</a>`;
   }).join('');
   const themeText = { system: t('Theme: system', 'Tema: sistema'), light: t('Theme: light', 'Tema: claro'), dark: t('Theme: dark', 'Tema: oscuro') }[theme];
   topbar.innerHTML = `<a class="brand" href="#">${logo(28)}<span>${APP_NAME}</span></a><nav>${tabs}<a href="#sets" ${route === 'sets' || route.startsWith('kit') ? 'aria-current="page"' : ''}>${t('Your set', 'Tu set')}</a></nav>
@@ -178,6 +178,7 @@ function index(cat: Category) {
   main.className = 'page';
   main.innerHTML = `<div class="wrap"><h1>${say(name)}</h1><p class="lead">${say(lead)}</p>
     ${cat === 'air' ? `<p class="callout">${t('Do you have a set and no idea what each part is?', '¿Tienes un set y no sabes qué es cada parte?')} <a href="#sets">${t('Find it here', 'Búscalo aquí')}</a>. ${t('Use only the toy pump, never a bicycle pump or a compressor.', 'Usa solo la bomba del juguete, nunca una de bicicleta ni un compresor.')}</p>` : ''}
+    ${cat === 'piece' ? `<p class="callout">${t('Not sure how long an axle is?', '¿No sabes de cuánto es un eje?')} <a href="#ruler">${t('Measure it on the screen', 'Mídelo en la pantalla')}</a>.</p>` : ''}
     <div class="cards">${concepts.filter((c) => c.cat === cat).map(card).join('')}</div></div>`;
   if (cat === 'build') main.querySelector('.lead')!.after(ideaMachine());
   fillPictures();
@@ -190,6 +191,56 @@ function setsPage() {
     <div class="sets">${sets.map((s) => `<section><h2>${s.name}</h2><p>${say(s.what)}</p><ul>${s.find.map((f) => `<li>${say(f)}</li>`).join('')}</ul>
       ${s.guide ? `<p><a class="btn primary" href="#${s.guide}">${icon('play')}${t('Open the guide', 'Abrir la guía')}</a></p>` : ''}
       <p class="chips">${s.start.map((id) => chip(byId.get(id)!)).join('')}</p></section>`).join('')}</div></div>`;
+}
+
+/** A life-size ruler. Screens don't know their real size, so you match a bank card once. */
+function rulerPage() {
+  const narrow = innerWidth < 720;
+  const longest = 16;
+  let mm = Number(recall('mm')) || (narrow ? 5.9 : 96 / 25.4);
+  let size = 5;
+  main.className = 'page';
+  main.innerHTML = `<div class="wrap ruler-page"><h1>${t('Life-size ruler', 'Regleta de tamaño real')}</h1>
+    <p class="lead">${t('Lay your axle on the screen, with one end on the line marked 0. The last dot it covers is its number.', 'Pon tu eje sobre la pantalla, con una punta en la línea del 0. El último punto que tapa es su número.')}</p>
+    <details class="callout" ${recall('mm') ? '' : 'open'}><summary>${t('First time? Set the real size', '¿Primera vez? Ajusta el tamaño real')}</summary>
+      <p>${t('Put any bank card on the drawing. Move the bar until both are the same size.', 'Pon cualquier tarjeta de banco sobre el dibujo. Mueve la barra hasta que midan lo mismo.')}</p>
+      <label class="range"><span>${t('Size', 'Tamaño')}</span><input type="range" min="2.5" max="9" step="0.01" value="${mm}"></label>
+      <div class="bank-card">${t('Card', 'Tarjeta')}</div></details>
+    <div class="ruler"></div><p class="ruler-say" aria-live="polite"></p>
+    <p><a class="btn" href="#axle-size">${icon('back')}${t('How axles are measured', 'Cómo se miden los ejes')}</a></p></div>`;
+  const box = main.querySelector<HTMLElement>('.ruler')!;
+  const plastic = main.querySelector<HTMLElement>('.bank-card')!;
+  const paint = () => {
+    // Bank cards are 85.6 × 53.98 mm everywhere.
+    const [w, h] = narrow ? [53.98, 85.6] : [85.6, 53.98];
+    Object.assign(plastic.style, { width: `${w * mm}px`, height: `${h * mm}px`, borderRadius: `${3.18 * mm}px` });
+    // Drawn in millimeters. On a phone it stands up, so more dots fit.
+    const place = (along: number, across: number) => (narrow ? [across, along + 5] : [along + 5, across]);
+    const rect = (a: number, c: number, long: number, wide: number, rest: string) => { const [x, y] = place(a, c); return `<rect x="${x}" y="${y}" width="${narrow ? wide : long}" height="${narrow ? long : wide}" ${rest}/>`; };
+    const dots = Array.from({ length: longest }, (_, i) => {
+      const [x, y] = place(i * 8 + 4, 14);
+      const [tx, ty] = place(i * 8 + 4, 5);
+      return `<g data-n="${i + 1}" class="${i < size ? 'on' : ''}">${rect(i * 8, 0, 8, 30, 'fill="transparent"')}<circle cx="${x}" cy="${y}" r="2.4"/><text x="${tx}" y="${ty + 1.2}">${i + 1}</text></g>`;
+    }).join('');
+    const [zx, zy] = place(0, 0);
+    const zero = narrow ? `<path class="zero" d="M0 ${zy}H34"/><text x="33" y="${zy - 1}">0</text>` : `<path class="zero" d="M${zx} 0V34"/><text x="${zx - 2}" y="33">0</text>`;
+    const [w2, h2] = narrow ? [36, longest * 8 + 10] : [longest * 8 + 10, 36];
+    box.innerHTML = `<svg width="${w2 * mm}" height="${h2 * mm}" viewBox="0 0 ${w2} ${h2}" role="img" aria-label="${t('Ruler with dots', 'Regleta de puntos')}">${rect(0, 10, longest * 8, 8, 'class="brick" rx="0.6"')}
+      ${rect(0, 22, size * 8, 4.7, 'class="axle-shape" rx="0.4"')}${rect(0, 23.45, size * 8, 1.8, 'class="axle-rib"')}${dots}${zero}</svg>`;
+    main.querySelector('.ruler-say')!.textContent = t(`This drawing is an axle ${size}: ${size * 8} mm. Tap another number to change it.`, `Este dibujo es un eje de ${size}: ${size * 8} mm. Toca otro número para cambiarlo.`);
+  };
+  main.querySelector('input')!.addEventListener('input', (event) => {
+    mm = Number((event.target as HTMLInputElement).value);
+    remember('mm', String(mm));
+    paint();
+  });
+  box.addEventListener('click', (event) => {
+    const n = (event.target as Element).closest<SVGElement>('[data-n]')?.dataset.n;
+    if (!n) return;
+    size = Number(n);
+    paint();
+  });
+  paint();
 }
 
 const chip = (c: Concept) => `<a class="chip cat-${c.cat}" href="#${c.id}">${say(c.name)}</a>`;
@@ -277,6 +328,7 @@ function concept(c: Concept) {
       <h1>${say(c.name)}</h1><p class="what">${say(c.what)}</p>
       ${block(t('Try it here', 'Pruébalo aquí'), c.task, 'task')}
       ${c.hands ? block(t('Now with your pieces', 'Ahora con tus piezas'), c.hands, 'hands') : ''}
+      ${c.id === 'axle-size' ? `<p><a class="btn" href="#ruler">${t('Open the life-size ruler', 'Abrir la regleta de tamaño real')}</a></p>` : ''}
       ${c.build ? `<section class="block"><h2>${t('You need', 'Necesitas')}</h2><p>${say(c.build.need)}</p></section>
         <section class="block"><h2>${t('Hints, only if you want', 'Pistas, solo si quieres')}</h2>${c.build.hints.map((hint, i) => `<details><summary>${t('Hint', 'Pista')} ${i + 1}</summary><p>${say(hint)}</p></details>`).join('')}</section>
         <section class="block"><h2>${t('Take it further', 'Llévalo más allá')}</h2><ul>${c.build.twists.map((x) => `<li>${say(x)}</li>`).join('')}</ul></section>` : ''}
@@ -402,6 +454,7 @@ function render() {
   if (found) concept(found);
   else if (cat) index(cat);
   else if (route === 'sets') setsPage();
+  else if (route === 'ruler') rulerPage();
   else if (/^(start|kit)(-|$)/.test(route)) lessonPage();
   else welcome();
   document.title = found ? `${say(found.name)} · ${APP_NAME}` : APP_NAME;

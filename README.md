@@ -5,15 +5,15 @@
 GearMynd teaches the basics behind beams, pins, gears and air-powered parts to people who know nothing about mechanics, children included. It is in English, with Spanish one click away.
 
 - **Start here**: the basics in 3D, one idea and one short sentence per screen.
-- **Pieces**: what each one is for.
+- **Pieces**: what each one is for, with a life-size ruler to measure axles.
 - **Movement**: what happens when you combine them. Every drawing is in 3D: turn it, zoom in and move the blue parts.
-- **Air**: pneumatics from zero, in six exercises.
+- **Air**: pneumatics from zero, in seven exercises.
 - **Builds**: missions with hints instead of step-by-step instructions, plus an idea machine.
 - **Your set**: what to look for in some sets, and where to start.
 
 Every topic has something to try on screen, a comparison with daily life, a one-minute exercise with real pieces and what to check when it does not work. *Connections* shows each topic in the middle of the ones it goes with.
 
-It is a static site: no accounts, no database, no tracking. The browser only remembers the language and the theme.
+It is a static site: no accounts, no database, no tracking. The browser only remembers the language, the theme and the size of your screen for the ruler.
 
 ## Run it
 

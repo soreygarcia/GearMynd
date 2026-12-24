@@ -165,6 +165,22 @@ details p { padding-bottom: 12px; }
 .go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .go .btn { min-width: 120px; min-height: 48px; }
 
+.ruler-page details { margin: 20px 0; }
+.ruler-page details p { margin: 8px 0; }
+.ruler-page summary { cursor: pointer; font-weight: 600; }
+.bank-card { display: grid; place-items: center; margin-top: 8px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.ruler { overflow-x: auto; margin: 20px 0 8px; }
+.ruler svg { display: block; flex: none; max-width: none; }
+.ruler .brick { fill: var(--surface-3); }
+.ruler circle { fill: var(--surface); stroke: var(--text-3); stroke-width: 0.25; }
+.ruler .on circle { fill: var(--orange); stroke: none; }
+.ruler text { fill: var(--text); font-size: 3.4px; font-weight: 600; text-anchor: middle; }
+.ruler g { cursor: pointer; }
+.ruler .axle-shape { fill: var(--accent); }
+.ruler .axle-rib { fill: var(--on-accent); opacity: 0.35; }
+.ruler .zero { stroke: var(--orange); stroke-width: 0.35; }
+.ruler-say { margin-bottom: 20px; font-size: 17px; }
+
 .about { max-width: 480px; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
 .about::backdrop { background: var(--backdrop); }
 .about p { margin: 12px 0; color: var(--text-2); }
@@ -186,3 +202,5 @@ details p { padding-bottom: 12px; }
   .steps { margin-inline: -16px; padding-inline: 16px; }
 }
 @media (max-width: 420px) { .brand span { font-size: 15px; } .seg span { padding: 0 9px; } }
+/* Small phones need the full width to show a card at its real size. */
+@media (max-width: 719px) { .bank-card { margin-left: -16px; } .ruler-page { overflow-x: clip; } }

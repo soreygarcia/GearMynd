@@ -2,7 +2,7 @@
 import { airLabs } from './air';
 import { bentAxle, cylinder, pushRod } from './airparts';
 import { t } from './i18n';
-import { at, axle as axlePart, bar, beam, beamTo, box, gear, label, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
+import { at, axle as axlePart, bar, beam, beamTo, box, gear, label, measure, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
 import type { View } from './stage';
 import {
   TAU, U, clamp, fitsHoles, gearDistance, gearRadius, joint, leverEffort, meshAngle, num, rackPerTurn,
@@ -83,6 +83,20 @@ const pinLab: Lab = {
   say: (s) => s.free
     ? t('Without friction the beam drops and swings until it stops, like a playground swing.', 'Sin fricción la viga cae y se balancea hasta parar, como un columpio.')
     : t('Tiny ridges on the pin grip the hole. That is why the beam does not drop by itself.', 'Las rayitas del pasador aprietan el agujero. Por eso la viga no se cae sola.'),
+};
+
+const axleSize: Lab = {
+  state: { n: 5, by: 0 },
+  view: { yaw: 0.12, pitch: 0.5 },
+  controls: () => [
+    { type: 'range', key: 'n', label: t('Axle', 'Eje'), min: 2, max: 12 },
+    { type: 'seg', key: 'by', label: t('Measure with', 'Medir con'), options: [[0, t('Dots', 'Puntos')], [1, t('A beam', 'Una viga')]] },
+  ],
+  parts: (s) => measure(s.n, 12, !!s.by),
+  facts: (s) => [[t('Its name', 'Se llama'), t(`Axle ${s.n}`, `Eje de ${s.n}`)], [t('Length', 'Largo'), `${s.n * 8} mm`]],
+  say: (s) => s.by
+    ? t(`No dots? Use a beam. This axle is as long as a beam with ${s.n} holes.`, `¿No tienes puntos? Usa una viga. Este eje mide lo mismo que una viga de ${s.n} agujeros.`)
+    : t(`It covers ${s.n} dots, so it is a ${s.n}. Each dot is 8 mm.`, `Tapa ${s.n} puntos, así que es de ${s.n}. Cada punto son 8 mm.`),
 };
 
 const axle: Lab = {
@@ -589,7 +603,7 @@ const robot: Lab = {
 };
 
 export const labs: Record<string, Lab> = {
-  beam: beamLab, pin: pinLab, axle, bush, connector, gear: gearLab, gears, triangle, lever, corner, worm: wormLab,
+  beam: beamLab, pin: pinLab, axle, axleSize, bush, connector, gear: gearLab, gears, triangle, lever, corner, worm: wormLab,
   rack: rackLab, crank, bridge, fan, crane, barrier, steering, bird, ...airLabs,
   pushRod: pushRodLab, bent: bentLab, dump, croc, robot,
 };

@@ -70,7 +70,7 @@ export const concepts: Concept[] = [
     oops: ['Is your machine hard to move? Look for tight pins in the parts that turn and swap them.', '¿Tu máquina se mueve con dificultad? Busca pasadores firmes en las partes que giran y cámbialos.'],
   },
   {
-    id: 'axle', cat: 'piece', lab: 'axle', links: ['bush', 'gear', 'corner'],
+    id: 'axle', cat: 'piece', lab: 'axle', links: ['axle-size', 'bush', 'gear', 'corner'],
     name: ['Axle', 'Eje'],
     short: ['Carries the turning from one place to another.', 'Lleva el giro de un lugar a otro.'],
     what: ['A bar shaped like a cross. In a cross hole it grabs the piece and turns it. In a round hole it just spins.', 'Una barra con forma de cruz. En un agujero en cruz agarra la pieza y la hace girar. En uno redondo solo da vueltas.'],
@@ -78,6 +78,16 @@ export const concepts: Concept[] = [
     task: ['Switch between the round hole and the cross hole. Who turns and who does not?', 'Cambia entre el agujero redondo y el agujero en cruz. ¿Quién gira y quién no?'],
     hands: ['Put an axle through a beam (round hole) with a gear (cross hole) on it. Turn the gear: the axle turns, the beam does not.', 'Pasa un eje por una viga (agujero redondo) y ponle un engranaje (agujero en cruz). Gira el engranaje: el eje gira, la viga no.'],
     oops: ['Is the axle bending or shaking? Hold it with two beams, one on each side.', '¿El eje se dobla o tiembla? Sostenlo con dos vigas, una a cada lado.'],
+  },
+  {
+    id: 'axle-size', cat: 'piece', lab: 'axleSize', links: ['axle', 'beam', 'bush'],
+    name: ['How long is this axle?', '¿De cuánto es este eje?'],
+    short: ['Measure it with the dots of a brick.', 'Mídelo con los puntos de un bloque.'],
+    what: ['Axles are measured in dots, the round bumps on top of a brick. An axle as long as 5 dots in a row is a 5.', 'Los ejes se miden en puntos, los botoncitos redondos de los bloques. Un eje tan largo como 5 puntos en fila es de 5.'],
+    like: ['Shoe sizes: you say one number and everybody knows which one you need.', 'La talla de los zapatos: dices un número y todos saben cuál necesitas.'],
+    task: ['Move the axle size. Then measure it with a beam: the number does not change.', 'Cambia el tamaño del eje. Luego mídelo con una viga: el número no cambia.'],
+    hands: ['Put one end of the axle level with the edge of a brick or beam. Count the dots or holes it covers. The life-size ruler here works too.', 'Pon una punta del eje a ras del borde de un bloque o una viga. Cuenta los puntos o agujeros que tapa. También sirve la regleta de tamaño real.'],
+    oops: ['Between two numbers? Check that it starts exactly at the edge, not at the middle of the first dot.', '¿Queda entre dos números? Revisa que empiece justo en el borde, no en el centro del primer punto.'],
   },
   {
     id: 'bush', cat: 'piece', lab: 'bush', links: ['axle', 'gear'],

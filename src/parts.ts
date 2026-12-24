@@ -53,6 +53,20 @@ export const weights = (x: number, y: number, z: number, count: number, tone: To
     return part('box', [at(x, y, z)[0] - up * Math.sin(roll), at(x, y, z)[1] + up * Math.cos(roll), z], { scale: [0.9, 0.45, 0.9], tone, roll });
   });
 
+/** An axle lying next to a row of dots (or a beam): it is as long as the ones it covers. `max` is how many there are. */
+export function measure(length: number, max: number, useBeam = false): Part[] {
+  const left = 320 - (max / 2) * U;
+  const dot = (i: number) => left + (i + 0.5) * U;
+  const row = Array.from({ length: max }, (_, i) => i);
+  const end = left + length * U;
+  return [
+    ...(useBeam ? [beam(dot(0), 200, -0.6, max)] : [box(320, 200, -0.6, [max, 1, 1], 'base'), ...row.map((i) => part('rod', at(dot(i), 176, -0.6), { face: 'y', scale: [0.6, 0.6, 0.2], tone: i < length ? 'out' : 'base' }))]),
+    ...row.map((i) => label(dot(i), useBeam ? 164 : 156, -0.6, String(i + 1), i === length - 1 ? 'out' : 'base')),
+    part(`axle:${length}`, at((left + end) / 2, 208, 0.7), { face: 'x', tone: 'in' }),
+    ...[left, end].map((x) => box(x, 200, 0.3, [0.04, 1.1, 1.5], 'out')),
+  ];
+}
+
 /* --------------------------------------------------------------- Geometry */
 
 const HOLE = 0.31;
