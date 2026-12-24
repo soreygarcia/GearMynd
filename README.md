@@ -41,7 +41,7 @@ npm run dev
 ## Add or change content
 
 - Texts: `src/content.ts`. Each one is a pair: `['English', 'Español']`. A concept lists the ones it goes with in `links`.
-- First lessons: `src/lessons.ts`.
+- First lessons and the pneumatic kit guide: `src/lessons.ts`. Pneumatic parts: `src/airparts.ts`.
 - Moving drawings: `src/labs.ts` and `src/air.ts`. Each one is a list of 3D parts from `src/parts.ts`, shown by `src/stage.ts`.
 - Maths: `src/mech.ts`.
 

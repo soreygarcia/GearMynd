@@ -1,8 +1,9 @@
 /** The basics, for someone who has never touched these pieces. One idea and one short sentence per screen. */
 import type { Both } from './content';
+import { bentAxle, cylinder, gauge, hose, pump, pushRod, tank, tee, valve } from './airparts';
 import { t } from './i18n';
-import { gearDistance, gearRadius, meshAngle, U } from './mech';
-import { axle, beam, beamTo, gear, label, part, pin, turnArrow, type Part, type Tone } from './parts';
+import { gearDistance, gearRadius, meshAngle, U, type Point } from './mech';
+import { axle, beam, beamTo, gear, label, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
 import type { View } from './stage';
 
 export interface Step {
@@ -131,3 +132,111 @@ export const lessons: Lesson[] = [
   },
 ];
 
+
+/* ------------------------------------------------- The pneumatic parts kit */
+
+const p2 = (x: number, y: number): Point => ({ x, y });
+/** Up and down, like a hand on the pump. */
+const beat = (time: number) => (1 - Math.cos(time * 5)) / 2;
+/** Fills up, waits, and starts over. */
+const fill = (time: number) => Math.min(1, Math.max(0, ((time % 6) - 0.6) / 3));
+const front: View = { yaw: 0.3, pitch: 0.22 };
+const cyl = (x: number, pos: number, side: number, y = 335) => cylinder(p2(x, y), p2(x, y - 135 - pos * 72), 115, { pos, fill: side });
+
+interface Circuit { press?: number; pos?: number; side?: number; lever?: number; tank?: boolean; gauge?: boolean; level?: number; outputs?: boolean; two?: boolean; }
+/** Pump, switch and cylinder, with the parts that each screen adds. */
+function circuit({ press = 0, pos = 0, side = 0, lever = 0, tank: store = false, gauge: dial = false, level = 0, outputs = true, two = false }: Circuit): Part[] {
+  const hand = pump(p2(70, 330), press, press > 0.1);
+  const box3 = valve(p2(345, 175), lever);
+  const one = cyl(520, pos, side);
+  const on = level > 0.02 || press > 0.1;
+  const parts = [...hand.parts, ...box3.parts, ...one.parts, ...(two ? cyl(610, pos, side).parts : [])];
+  if (outputs) {
+    parts.push(hose(box3.right, p2(0, 24), one.low, p2(-26, 0), side > 0, 0.3), hose(box3.left, p2(0, 22), one.high, p2(-26, 0), side < 0, 1.6));
+    if (two) {
+      const other = cyl(610, pos, side);
+      parts.push(hose(p2(one.low.x - 14, one.low.y), p2(0, 40), other.low, p2(-20, 34), side > 0, 1.2), hose(p2(one.high.x - 14, one.high.y), p2(0, -30), other.high, p2(-20, -24), side < 0, 1.6),
+        ...tee(p2(one.low.x - 14, one.low.y)), ...tee(p2(one.high.x - 14, one.high.y)));
+    }
+  }
+  if (!store) return [...parts, hose(hand.out, p2(60, 0), box3.middle, p2(0, 50), on, 0.2)];
+  const can = tank(p2(205, 345), level);
+  parts.push(...can.parts, hose(hand.out, p2(14, 0), can.a, p2(-8, 0), on, 0.2));
+  if (!dial) return [...parts, hose(can.b, p2(20, 0), box3.middle, p2(0, 40), on, 0.3)];
+  const clock = gauge(p2(215, 210), level);
+  return [...parts, ...clock.parts, ...tee(p2(300, 300)), hose(can.b, p2(12, 0), p2(314, 300), p2(10, 6), on, 0.4), hose(p2(286, 300), p2(-14, 0), clock.nozzle, p2(0, 16), on, 0.2), hose(p2(300, 284), p2(2, -16), box3.middle, p2(0, 22), on, 0.2)];
+}
+/** The lever goes to one side, the rod follows; then the other side. */
+const backAndForth = (time: number) => {
+  const x = time % 6;
+  const out = x < 3;
+  const move = Math.min(1, Math.max(0, ((x % 3) - 0.6) / 1.2));
+  return { side: out ? 1 : -1, lever: out ? 1 : -1, pos: out ? move : 1 - move };
+};
+
+const three = (time: number, moving: boolean): Part[] => {
+  const pos = moving ? go(time) : 0;
+  const make = (x: number, barrel: number, r: number, stroke: number) => cylinder(p2(x, 300), p2(x, 300 - barrel - 22 - pos * stroke), barrel, { pos, fill: moving ? 1 : 0 }, r).parts;
+  return [...make(230, 78, 0.4, 34), ...make(310, 150, 0.4, 104), ...make(410, 130, 0.85, 84)];
+};
+const rodOut = (time: number) => (1 - Math.cos(time * 0.5)) / 2;
+
+/** For a 33-piece pneumatic kit: two pumps, two switches, tank, gauge, four cylinders, push rods and joints. */
+export const kitLessons: Lesson[] = [
+  {
+    name: ['Meet the pieces', 'Conoce las piezas'],
+    steps: [
+      { text: ['This thin tube is the pump. Push and pull it: it makes air.', 'Este tubo delgado es la bomba. La empujas y la jalas: hace aire.'], view: front, parts: (time) => pump(p2(320, 260), beat(time), true).parts },
+      { text: ['This is the tank. It saves air for later.', 'Este es el tanque. Guarda aire para después.'], view: front, parts: (time) => tank(p2(320, 200), fill(time)).parts },
+      { text: ['This one looks like a clock. The needle shows how much air you have.', 'Este parece un reloj. La aguja muestra cuánto aire tienes.'], view: front, parts: (time) => gauge(p2(320, 200), fill(time)).parts },
+      { text: ['The box with a lever is the switch. It decides where the air goes.', 'La cajita con palanca es la llave. Decide a dónde va el aire.'], view: front, parts: (time) => valve(p2(320, 200), Math.sin(time * 1.6)).parts },
+      { text: ['These are the cylinders. Air goes in, the rod comes out.', 'Estos son los cilindros. Entra aire y sale la varilla.'], view: front, parts: (time) => three(time, true) },
+      { text: ['This little T splits one hose into two.', 'Esta pequeña T divide una manguera en dos.'], view: front, parts: () => [...tee(p2(320, 210)), tube([[-2, -0.25, 0], [-1.2, -0.25, 0], [-0.3, -0.25, 0]], 'base', 0.1), tube([[0.3, -0.25, 0], [1.2, -0.25, 0], [2, -0.25, 0]], 'base', 0.1), tube([[0, 0.1, 0], [0, 0.8, 0], [0, 1.6, 0]], 'base', 0.1)] },
+      { text: ['Your turn: put your pieces on the table and find each one.', 'Te toca: pon tus piezas en la mesa y busca cada una.'], yours: true, view: front, parts: () => [...pump(p2(190, 290), 0).parts, ...tank(p2(320, 270), 0).parts, ...gauge(p2(320, 170), 0).parts, ...valve(p2(460, 200), 0).parts] },
+    ],
+  },
+  {
+    name: ['First push', 'Primer empujón'],
+    steps: [
+      { text: ['Cut a piece of hose as long as your hand. Push it onto the pump, all the way.', 'Corta un pedazo de manguera del largo de tu mano. Mételo en la bomba hasta el fondo.'], view: front, parts: () => { const h = pump(p2(240, 280), 0); return [...h.parts, hose(h.out, p2(30, 0), p2(400, 290), p2(-30, 0), false, 0.4)]; } },
+      { text: ['The other end goes to the bottom nozzle of a cylinder.', 'La otra punta va en la boquilla de abajo de un cilindro.'], view: front, parts: () => { const h = pump(p2(200, 330), 0); const c = cyl(420, 0, 0); return [...h.parts, ...c.parts, hose(h.out, p2(40, 20), c.low, p2(-30, 0), false)]; } },
+      { text: ['Push the pump. The rod comes out!', 'Empuja la bomba. ¡Sale la varilla!'], view: front, parts: (time) => { const pos = fill(time); const h = pump(p2(200, 330), pos < 1 ? beat(time) : 0, true); const c = cyl(420, pos, 1); return [...h.parts, ...c.parts, hose(h.out, p2(40, 20), c.low, p2(-30, 0), true)]; } },
+      { text: ['Move the hose to the top nozzle and pump. The rod goes back.', 'Pasa la manguera a la boquilla de arriba y bombea. La varilla regresa.'], view: front, parts: (time) => { const pos = 1 - fill(time); const h = pump(p2(200, 330), pos > 0 ? beat(time) : 0, true); const c = cyl(420, pos, -1); return [...h.parts, ...c.parts, hose(h.out, p2(40, 20), c.high, p2(-40, 0), true)]; } },
+      { text: ['Your turn: make the rod go out and back.', 'Te toca: haz que la varilla salga y regrese.'], yours: true, view: front, parts: () => { const h = pump(p2(200, 330), 0); const c = cyl(420, 0.5, 1); return [...h.parts, ...c.parts, hose(h.out, p2(40, 20), c.low, p2(-30, 0), true)]; } },
+    ],
+  },
+  {
+    name: ['With the switch', 'Con la llave'],
+    steps: [
+      { text: ['Hose from the pump to the middle nozzle of the switch.', 'Manguera de la bomba a la boquilla del medio de la llave.'], view: front, parts: () => circuit({ outputs: false }) },
+      { text: ['The two outer nozzles go to the two nozzles of the cylinder.', 'Las dos boquillas de afuera van a las dos del cilindro.'], view: front, parts: () => circuit({}) },
+      { text: ['Pump, and move the lever: one side pushes out, the other pulls in.', 'Bombea y mueve la palanca: un lado empuja y el otro recoge.'], view: front, parts: (time) => circuit({ ...backAndForth(time), press: beat(time) }) },
+      { text: ['Add the tank after the pump. Now you can pump first and move later.', 'Pon el tanque después de la bomba. Ahora puedes bombear primero y mover después.'], view: front, parts: (time) => circuit({ tank: true, level: fill(time), press: fill(time) < 1 ? beat(time) : 0 }) },
+      { text: ['Add the gauge with a T. If the needle drops by itself, a hose is loose.', 'Agrega el medidor con una T. Si la aguja baja sola, hay una manguera floja.'], view: front, parts: (time) => circuit({ tank: true, gauge: true, level: fill(time), press: fill(time) < 1 ? beat(time) : 0 }) },
+      { text: ['Your turn: build the whole path. Pump, tank, switch, cylinder.', 'Te toca: arma todo el camino. Bomba, tanque, llave, cilindro.'], yours: true, view: front, parts: (time) => circuit({ tank: true, gauge: true, level: 0.6, ...backAndForth(time) }) },
+    ],
+  },
+  {
+    name: ['More than one', 'Más de uno'],
+    steps: [
+      { text: ['Thick is strong. Long reaches far. Small is quick.', 'El grueso es fuerte. El largo llega lejos. El pequeño es rápido.'], view: front, parts: (time) => three(time, true) },
+      { text: ['With two T pieces, one switch moves two cylinders.', 'Con dos conectores en T, una llave mueve dos cilindros.'], view: front, parts: (time) => circuit({ two: true, ...backAndForth(time), press: beat(time) }) },
+      { text: ['Want them to move separately? Use one switch for each cylinder.', '¿Quieres moverlos por separado? Usa una llave para cada cilindro.'], view: front, parts: (time) => {
+        const a = backAndForth(time);
+        const b = backAndForth(time * 1.7);
+        return [a, b].flatMap((m, i) => { const v = valve(p2(200 + i * 250, 175), m.lever); const c = cyl(310 + i * 250, m.pos, m.side); return [...v.parts, ...c.parts, hose(v.right, p2(0, 24), c.low, p2(-20, 0), m.side > 0, 0.3), hose(v.left, p2(0, 22), c.high, p2(-20, 0), m.side < 0, 1.6)]; });
+      } },
+      { text: ['Your turn: move two cylinders with a single switch.', 'Te toca: mueve dos cilindros con una sola llave.'], yours: true, view: front, parts: () => circuit({ two: true, pos: 0.6, side: 1, lever: 1 }) },
+    ],
+  },
+  {
+    name: ['Rods without air', 'Varillas sin aire'],
+    steps: [
+      { text: ['This looks like a cylinder, but it has no nozzles. It does not use air.', 'Este parece un cilindro, pero no tiene boquillas. No usa aire.'], view: front, parts: () => pushRod(p2(240, 200), p2(420, 200), 150, 0) },
+      { text: ['It has a screw inside. Turn the axle and the rod comes out slowly.', 'Tiene un tornillo adentro. Gira el eje y la varilla sale despacio.'], view: front, parts: (time) => pushRod(p2(200, 200), p2(380 + rodOut(time) * 110, 200), 150, rodOut(time) * 60) },
+      { text: ['Let go and it stays there, even with weight on top.', 'Suéltalo y ahí se queda, aunque tenga peso encima.'], view: front, parts: () => [...pushRod(p2(320, 330), p2(320, 110), 130, 0), ...weights(320, 90, 0, 3, 'out')] },
+      { text: ['This metal piece joins two axles, and they can bend.', 'Esta pieza de metal une dos ejes, y se pueden doblar.'], view: front, parts: (time) => bentAxle(p2(320, 200), 0.3 + Math.sin(time * 0.8) * 0.3, time * 2) },
+      { text: ['Your turn: put an axle in a push rod and turn it with your fingers.', 'Te toca: mete un eje en una varilla y gíralo con los dedos.'], yours: true, view: front, parts: (time) => pushRod(p2(200, 200), p2(380 + rodOut(time) * 110, 200), 150, rodOut(time) * 60) },
+    ],
+  },
+];

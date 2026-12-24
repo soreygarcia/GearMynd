@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { concepts, neighbors } from './content';
-import { STROKE, capacity, flow, pump } from './air';
+import { STROKE, addAir, capacity, flow } from './air';
 import { setLang } from './i18n';
-import { lessons } from './lessons';
+import { kitLessons, lessons } from './lessons';
 import { geometry, type Part } from './parts';
 import { labs } from './labs';
 import { TAU, fitsHoles, gearDistance, joint, leverEffort, meshAngle, sliderPosition, speedRatio } from './mech';
@@ -54,7 +54,7 @@ describe('pneumatics', () => {
 
   it('needs air and an open switch to move', () => {
     const s = start(0);
-    for (let i = 0; i < 9; i++) pump(s);
+    for (let i = 0; i < 9; i++) addAir(s);
     expect(s.air).toBe(capacity(s));
     run(s);
     expect(s.pos).toBe(0);
@@ -64,14 +64,14 @@ describe('pneumatics', () => {
     s.valve = -1;
     run(s);
     expect(s.pos).toBeCloseTo(1); // out of air
-    for (let i = 0; i < STROKE; i++) pump(s);
+    for (let i = 0; i < STROKE; i++) addAir(s);
     run(s);
     expect(s.pos).toBeCloseTo(0);
   });
 
   it('stores several moves in the tank', () => {
     const s = start(1);
-    for (let i = 0; i < 20; i++) pump(s);
+    for (let i = 0; i < 20; i++) addAir(s);
     for (const valve of [1, -1, 1, -1]) {
       s.valve = valve;
       run(s);
@@ -117,6 +117,6 @@ describe('content', () => {
   });
 
   it('draws every step of the first lessons', () => {
-    for (const lesson of lessons) for (const step of lesson.steps) for (let i = 0; i < 60; i++) check(step.parts(i * 0.15));
+    for (const lesson of [...lessons, ...kitLessons]) for (const step of lesson.steps) for (let i = 0; i < 60; i++) check(step.parts(i * 0.15));
   });
 });

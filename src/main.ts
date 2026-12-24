@@ -4,7 +4,7 @@ import { byId, categories, concepts, goals, neighbors, rules, say, sets, type Bo
 import { gear } from './draw';
 import { lang, setLang, t, type Lang } from './i18n';
 import { labs, type State } from './labs';
-import { lessons } from './lessons';
+import { kitLessons, lessons as firstLessons } from './lessons';
 import { createMap } from './map';
 import { clamp, meshAngle } from './mech';
 import { createStage, defaultView } from './stage';
@@ -55,7 +55,7 @@ const pictures = new Map<string, string>();
 const no3d = () => `<p class="no3d">${t('This browser cannot show 3D drawings. Try another browser or device.', 'Este navegador no puede mostrar dibujos en 3D. Prueba con otro navegador o dispositivo.')}</p>`;
 const freshState = (c: Concept): State => ({ ...labs[c.lab].state, ...c.preset });
 /** A nicer pose than the starting one, for cards. */
-const cardPose: Record<string, State> = { triangle: { shape: 1 }, barrier: { tilt: -0.5 }, airDirect: { pos: 0.6 }, airValve: { pos: 0.5, valve: 1 }, airTank: { air: 9 }, airArm: { pos: 0.6, valve: 1, air: 7 }, airClaw: { pos: 0.7, valve: 1, air: 6 }, bush: { on: 1 }, connector: { on: 1 }, lever: { push: 2 } };
+const cardPose: Record<string, State> = { triangle: { shape: 1 }, barrier: { tilt: -0.5 }, airDirect: { pos: 0.6 }, airValve: { pos: 0.5, valve: 1 }, airTank: { air: 9 }, airArm: { pos: 0.6, valve: 1, air: 7 }, airClaw: { pos: 0.7, valve: 1, air: 6 }, airSizes: { size: 2, pos: 0.5 }, pushRod: { a: 40 }, dump: { a: 0.6 }, croc: { a: 1 }, bush: { on: 1 }, connector: { on: 1 }, lever: { push: 2 } };
 
 const card = (c: Concept) =>
   `<a class="card cat-${c.cat}" href="#${c.id}"><img data-pic="${c.id}" alt="" width="480" height="300"><strong>${say(c.name)}</strong><span>${say(c.short)}</span></a>`;
@@ -106,7 +106,7 @@ function renderTopbar() {
     return `<a href="#${to}" ${route === to || concept?.cat === key ? 'aria-current="page"' : ''}>${say(name)}</a>`;
   }).join('');
   const themeText = { system: t('Theme: system', 'Tema: sistema'), light: t('Theme: light', 'Tema: claro'), dark: t('Theme: dark', 'Tema: oscuro') }[theme];
-  topbar.innerHTML = `<a class="brand" href="#">${logo(28)}<span>${APP_NAME}</span></a><nav>${tabs}<a href="#sets" ${route === 'sets' ? 'aria-current="page"' : ''}>${t('Your set', 'Tu set')}</a></nav>
+  topbar.innerHTML = `<a class="brand" href="#">${logo(28)}<span>${APP_NAME}</span></a><nav>${tabs}<a href="#sets" ${route === 'sets' || route.startsWith('kit') ? 'aria-current="page"' : ''}>${t('Your set', 'Tu set')}</a></nav>
     <div class="tools"><button class="btn ghost" data-act="lang" lang="${lang() === 'en' ? 'es' : 'en'}">${lang() === 'en' ? 'Español' : 'English'}</button>
     <button class="icon-btn" data-act="theme" aria-label="${themeText}" title="${themeText}">${icon(theme === 'light' ? 'sun' : theme === 'dark' ? 'moon' : 'system')}</button>
     <button class="icon-btn" data-act="about" aria-label="${t('About', 'Acerca de')}" title="${t('About', 'Acerca de')}">${icon('info')}</button></div>`;
@@ -188,6 +188,7 @@ function setsPage() {
   main.innerHTML = `<div class="wrap"><h1>${t('What set do you have?', '¿Qué set tienes?')}</h1>
     <p class="lead">${t('The ideas are the same in all of them. Here is what to look for and where to start.', 'Las ideas son las mismas en todos. Aquí está qué buscar y por dónde empezar.')}</p>
     <div class="sets">${sets.map((s) => `<section><h2>${s.name}</h2><p>${say(s.what)}</p><ul>${s.find.map((f) => `<li>${say(f)}</li>`).join('')}</ul>
+      ${s.guide ? `<p><a class="btn primary" href="#${s.guide}">${icon('play')}${t('Open the guide', 'Abrir la guía')}</a></p>` : ''}
       <p class="chips">${s.start.map((id) => chip(byId.get(id)!)).join('')}</p></section>`).join('')}</div></div>`;
 }
 
@@ -222,12 +223,14 @@ function mountStage(holder: HTMLElement, view = defaultView, name = '') {
 
 /** The basics: one idea per screen. The address keeps the place: #start-2-3. */
 function lessonPage() {
-  const [, a, b] = route.split('-').map(Number);
+  const [course, x1, x2] = route.split('-');
+  const lessons = course === 'kit' ? kitLessons : firstLessons;
+  const [a, b] = [Number(x1), Number(x2)];
   const l = clamp((a || 1) - 1, 0, lessons.length - 1);
   const lesson = lessons[l];
   const i = clamp((b || 1) - 1, 0, lesson.steps.length - 1);
   const step = lesson.steps[i];
-  const link = (x: number, y: number) => `#start-${x + 1}-${y + 1}`;
+  const link = (x: number, y: number) => `#${course}-${x + 1}-${y + 1}`;
   const back = i > 0 ? link(l, i - 1) : l > 0 ? link(l - 1, lessons[l - 1].steps.length - 1) : '';
   const next = i < lesson.steps.length - 1 ? link(l, i + 1) : l < lessons.length - 1 ? link(l + 1, 0) : '';
   main.className = 'page-lesson';
@@ -238,6 +241,7 @@ function lessonPage() {
       <p class="one ${step.yours ? 'yours' : ''}">${step.yours ? icon('hand', 28) : ''}<span>${say(step.text)}</span></p>
       <div class="go">${back ? `<a class="btn large" href="${back}">${t('Back', 'Atrás')}</a>` : ''}
       ${next ? `<a class="btn primary large" href="${next}">${step.yours ? t('Done, next', 'Listo, sigamos') : t('Next', 'Siguiente')}${icon('next')}</a>`
+        : course === 'kit' ? `<a class="btn primary large" href="#croc">${t('Build the crocodile', 'Construir el cocodrilo')}</a><a class="btn large" href="#air">${t('More about air', 'Más sobre el aire')}</a>`
         : `<a class="btn primary large" href="#movement">${t('Make things move', 'Hacer que las cosas se muevan')}</a><a class="btn large" href="#air">${t('Use air', 'Usar aire')}</a>`}</div>
     </div>`;
   main.querySelector('.lessons [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -398,7 +402,7 @@ function render() {
   if (found) concept(found);
   else if (cat) index(cat);
   else if (route === 'sets') setsPage();
-  else if (/^start(-|$)/.test(route)) lessonPage();
+  else if (/^(start|kit)(-|$)/.test(route)) lessonPage();
   else welcome();
   document.title = found ? `${say(found.name)} · ${APP_NAME}` : APP_NAME;
 }

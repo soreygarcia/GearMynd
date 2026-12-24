@@ -1,5 +1,6 @@
 /** The moving drawings. Blue = what you move; orange = what comes out. */
 import { airLabs } from './air';
+import { bentAxle, cylinder, pushRod } from './airparts';
 import { t } from './i18n';
 import { at, axle as axlePart, bar, beam, beamTo, box, gear, label, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
 import type { View } from './stage';
@@ -456,7 +457,139 @@ const bird: Lab = {
   say: () => t('The rod turns each spin into a push that comes and goes, and the neck is a lever that makes it bigger.', 'La biela convierte la vuelta en un empujón que va y viene, y el cuello es una palanca que lo agranda.'),
 };
 
+/* ------------------------------------------------- Push rods and examples */
+
+const ROD_TURNS = 14;
+const pushRodLab: Lab = {
+  state: { a: 0, dir: 1, go: 1 },
+  view: { yaw: 0.35, pitch: 0.3 },
+  controls: () => [{ type: 'seg', key: 'go', label: t('Axle', 'Eje'), options: [[1, t('Turning', 'Girando')], [0, t('Let go', 'Suelto')]] }],
+  step(s, dt) {
+    if (!s.go) return;
+    s.a += s.dir * dt * 14;
+    if (s.a > ROD_TURNS * TAU || s.a < 0) {
+      s.dir *= -1;
+      s.a = clamp(s.a, 0, ROD_TURNS * TAU);
+    }
+  },
+  parts(s) {
+    const out = (s.a / (ROD_TURNS * TAU)) * 110;
+    return [...pushRod({ x: 210, y: 200 }, { x: 390 + out, y: 200 }, 150, s.a), box(428 + out, 200, 0, [0.8, 1.6, 1.6], 'out'), box(340, 226, 0, [12, 0.2, 2.4])];
+  },
+  facts: (s) => [[t('Uses', 'Usa'), t('Turning, not air', 'Giro, no aire')], [t('The rod', 'La varilla'), !s.go ? t('Stays there', 'Ahí se queda') : s.dir > 0 ? t('Comes out', 'Sale') : t('Goes in', 'Entra')]],
+  say: (s) => s.go
+    ? t('A screw inside turns and pushes the rod out, very slowly. Turn the other way and it comes back.', 'Un tornillo por dentro gira y empuja la varilla, muy despacio. Al girar al revés, regresa.')
+    : t('You let go and it does not move. Nothing pushes it back, even with weight.', 'Lo soltaste y no se mueve. Nada lo devuelve, ni con peso.'),
+};
+
+const bentLab: Lab = {
+  state: { a: 0, bend: 30 },
+  controls: () => [{ type: 'range', key: 'bend', label: t('Bend', 'Doblez'), min: 0, max: 45 }],
+  step: spin,
+  parts: (s) => bentAxle({ x: 320, y: 220 }, (s.bend * Math.PI) / 180, s.a),
+  facts: (s) => [[t('Bend', 'Doblez'), `${s.bend}°`], [t('The turning', 'El giro'), t('Still gets there', 'Llega igual')]],
+  say: (s) => s.bend > 38
+    ? t('That is almost too much: the more you bend it, the rougher it turns.', 'Eso ya es casi demasiado: mientras más lo doblas, más a tirones gira.')
+    : t('The orange axle points somewhere else and still turns with the blue one.', 'El eje naranja apunta a otro lado y aun así gira con el azul.'),
+};
+
+const dump: Lab = {
+  state: { a: 0, dir: 1, kind: 0, wait: 0 },
+  controls: () => [{ type: 'seg', key: 'kind', label: t('What lifts the bed', 'Qué levanta la caja'), options: [[0, t('Air', 'Aire')], [1, t('Push rod', 'Varilla que gira')]] }],
+  step(s, dt) {
+    if (s.wait > 0) {
+      s.wait -= dt;
+      return;
+    }
+    s.a = clamp(s.a + s.dir * dt * (s.kind ? 0.22 : 0.9), 0, 1);
+    if (s.a === 0 || s.a === 1) {
+      s.dir *= -1;
+      s.wait = 0.8;
+    }
+  },
+  parts(s) {
+    const hinge = { x: 180, y: 240 };
+    const tilt = s.a * 0.75;
+    const on = (x: number, y: number): Point => ({ x: hinge.x + x * Math.cos(tilt) + y * Math.sin(tilt), y: hinge.y - x * Math.sin(tilt) + y * Math.cos(tilt) });
+    const base = { x: 370, y: 296 };
+    const tip = on(150, 6);
+    const floor = on(125, -14);
+    const cargo = on(130 - s.a * 20, -40);
+    const wheel = (x: number, z: number) => part('tire', at(x, 330, z), { tone: 'dark', scale: [0.85, 0.85, 0.8] });
+    return [box(320, 290, 0, [10.4, 0.5, 1.6]), ...[-1.5, 1.5].flatMap((z) => [wheel(190, z), wheel(290, z), wheel(480, z)]), box(480, 230, 0, [2, 2.6, 3], 'in'), box(498, 210, 0, [1.75, 1, 3.05], 'dark'),
+      box(floor.x, floor.y, 0, [7, 0.25, 3], 'out', tilt), ...[-1.45, 1.45].map((z) => box(on(125, -36).x, on(125, -36).y, z, [7, 1.1, 0.15], 'out', tilt)), box(on(262, -36).x, on(262, -36).y, 0, [0.15, 1.1, 3], 'out', tilt),
+      ...(s.a < 0.75 ? [-0.7, 0, 0.7].map((z, i) => part('ball', at(cargo.x + (i - 1) * 24, cargo.y, z), { scale: [0.9, 0.9, 0.9], tone: 'green' })) : [0, 1, 2].map((i) => part('ball', at(70 + i * 26, 348, (i - 1) * 0.8), { scale: [0.9, 0.9, 0.9], tone: 'green' }))),
+      ...(s.kind ? pushRod(base, tip, 62, s.a * 60) : cylinder(base, tip, 62, { pos: s.a, fill: s.dir }).parts), box(320, 358, 0, [14, 0.12, 5])];
+  },
+  facts: (s) => [[t('Speed', 'Velocidad'), s.kind ? t('Slow', 'Lento') : t('Fast', 'Rápido')], [t('Stopping half way', 'Parar a la mitad'), s.kind ? t('Exact', 'Exacto') : t('A bit springy', 'Queda algo blando')]],
+  say: (s) => s.kind
+    ? t('You turn an axle and the bed goes up slowly. It stops exactly where you stop.', 'Giras un eje y la caja sube despacio. Se detiene justo donde tú paras.')
+    : t('A puff of air and the bed goes up at once.', 'Un soplo de aire y la caja sube de una vez.'),
+};
+
+const croc: Lab = {
+  state: { open: 1, a: 0.2, v: 0 },
+  controls: () => [{ type: 'seg', key: 'open', label: t('Switch', 'Llave'), options: [[1, t('Open', 'Abrir')], [0, t('Bite!', '¡Morder!')]] }],
+  step(s, dt) { s.a += (s.open - s.a) * Math.min(1, dt * (s.open ? 3 : 12)); },
+  parts(s) {
+    const hinge = { x: 230, y: 260 };
+    const lift = s.a * 0.62;
+    const on = (x: number, y: number): Point => ({ x: hinge.x + x * Math.cos(lift) + y * Math.sin(lift), y: hinge.y - x * Math.sin(lift) + y * Math.cos(lift) });
+    // Behind the hinge the jaw goes down when the mouth opens, so the rod pushes to open.
+    const tail = on(-80, 0);
+    const base = { x: 130, y: 120 };
+    const teeth = [90, 140, 190, 240];
+    const eye = on(50, -34);
+    return [beam(hinge.x, hinge.y + 40, 0, 8, 0, 'green'), beam(hinge.x, hinge.y + 40, -2, 8, 0, 'green'), beam(hinge.x, hinge.y + 40, 1, 2, -Math.PI / 2), pin({ x: hinge.x, y: hinge.y + 40 }, 0.5), pin(hinge, 0.5, true),
+      ...[0, -2].map((z) => beam(tail.x, tail.y, z, 10, -lift, 'green')), ...[0, -2].flatMap((z) => teeth.flatMap((x) => [
+        part('cone', at(on(x, 26).x, on(x, 26).y, z), { face: 'y', roll: lift + Math.PI, scale: [0.35, 0.35, 0.5], tone: 'solid' }), part('cone', at(hinge.x + x + 22, hinge.y + 16, z), { face: 'y', scale: [0.35, 0.35, 0.4], tone: 'solid' })])),
+      ...[0.1, -2.1].flatMap((z) => [part('ball', at(eye.x, eye.y, z), { scale: [0.9, 0.9, 0.9], tone: 'solid' }), part('ball', at(eye.x + 10, eye.y - 4, z + (z > 0 ? 0.3 : -0.3)), { scale: [0.4, 0.4, 0.4], tone: 'dark' })]),
+      ...cylinder(base, tail, 72, { pos: s.a, fill: s.open ? 1 : -1 }, 0.4, -1).parts, pin(tail, -1, true, 3), pin(base, -1.5, true), beam(base.x - 40, base.y, -2, 3)];
+  },
+  facts: (s) => [[t('Mouth', 'Boca'), s.open ? t('Open', 'Abierta') : t('Closed', 'Cerrada')], [t('Cylinder', 'Cilindro'), t('Behind the hinge', 'Detrás de la bisagra')]],
+  say: () => t('The rod only moves the short end, behind the hinge. The long snout moves much more.', 'La varilla solo mueve la punta corta, detrás de la bisagra. El hocico largo se mueve mucho más.'),
+};
+
+const robot: Lab = {
+  state: { grip: 0, lift: 0, g: 0, l: 0, held: 0 },
+  view: { yaw: 0.3, pitch: 0.2 },
+  controls: () => [
+    { type: 'seg', key: 'grip', label: t('Switch 1: hand', 'Llave 1: mano'), options: [[0, t('Open', 'Abrir')], [1, t('Grab', 'Agarrar')]] },
+    { type: 'seg', key: 'lift', label: t('Switch 2: arm', 'Llave 2: brazo'), options: [[0, t('Down', 'Bajar')], [1, t('Up', 'Subir')]] },
+  ],
+  step(s, dt) {
+    s.g += (s.grip - s.g) * Math.min(1, dt * 5);
+    s.l += (s.lift - s.l) * Math.min(1, dt * 3);
+    // It only carries the ball if the hand was closed before going up.
+    if (s.l < 0.08) s.held = s.g > 0.85 ? 1 : 0;
+    else if (s.g < 0.8) s.held = 0;
+  },
+  parts(s) {
+    const P = { x: 170, y: 190 };
+    const a = 0.3 - s.l * 0.8;
+    const on = (x: number, y: number, by = a): Point => ({ x: P.x + x * Math.cos(by) - y * Math.sin(by), y: P.y + x * Math.sin(by) + y * Math.cos(by) });
+    const base = { x: 250, y: 345 };
+    const elbow = on(80, 0);
+    const wrist = on(280, 0);
+    const open = 0.55 - s.g * 0.45;
+    const upper = on(280, -18);
+    const lower = on(280, 18);
+    const finger = (from: Point, side: 1 | -1) => beam(from.x, from.y, 1, 3, a + side * open, 'out');
+    const spot = on(352, 0, s.held ? a : 0.3);
+    return [beam(P.x, 350, -1, 5, -Math.PI / 2), beam(P.x - 40, 350, -2, 8), pin({ x: P.x, y: 350 }, -1.5), beam(P.x, P.y, 0, 8, a), pin(P, -0.5, true), finger(upper, -1), finger(lower, 1), pin(upper, 0.5, true), pin(lower, 0.5, true),
+      ...cylinder(base, elbow, 84, { pos: s.l, fill: s.lift ? 1 : -1 }, 0.48, 1).parts, pin(elbow, 0.5, true), pin(base, -0.5, true, 4),
+      ...cylinder(on(130, -44), on(236, -44), 62, { pos: s.g, fill: s.grip ? 1 : -1 }, 0.36, 0).parts, bar(on(236, -44), { x: (upper.x + wrist.x) / 2, y: (upper.y + wrist.y) / 2 }, 0, 'dark', 0.12),
+      part('ball', at(spot.x, spot.y, 1), { scale: [0.95, 0.95, 0.95], tone: 'green' }), box(320, 376, 0, [12, 0.2, 5])];
+  },
+  facts: (s) => [[t('Hand', 'Mano'), s.grip ? t('Closed', 'Cerrada') : t('Open', 'Abierta')], [t('Arm', 'Brazo'), s.lift ? t('Up', 'Arriba') : t('Down', 'Abajo')]],
+  say: (s) => s.lift && !s.held
+    ? t('The arm went up without the ball. Lower it, grab, and only then lift.', 'El brazo subió sin la bola. Bájalo, agarra, y solo entonces sube.')
+    : s.held ? (s.lift ? t('Got it! Two switches, two moves, one after the other.', '¡La tienes! Dos llaves, dos movimientos, uno después del otro.') : t('It has the ball. Now lift.', 'Ya tiene la bola. Ahora sube.'))
+      : t('First grab, then lift. Each switch moves one cylinder.', 'Primero agarra, luego sube. Cada llave mueve un cilindro.'),
+};
+
 export const labs: Record<string, Lab> = {
   beam: beamLab, pin: pinLab, axle, bush, connector, gear: gearLab, gears, triangle, lever, corner, worm: wormLab,
   rack: rackLab, crank, bridge, fan, crane, barrier, steering, bird, ...airLabs,
+  pushRod: pushRodLab, bent: bentLab, dump, croc, robot,
 };

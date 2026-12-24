@@ -34,7 +34,7 @@ export interface Concept {
 export const categories: Record<Category, { name: Both; route: string; lead: Both }> = {
   piece: { name: ['Pieces', 'Piezas'], route: 'pieces', lead: ['What each piece is for. Forget the names for now: look at what it does.', 'Para qué sirve cada pieza. Olvida los nombres por ahora: mira lo que hace.'] },
   move: { name: ['Movement', 'Movimiento'], route: 'movement', lead: ['What happens when you put pieces together. Move each drawing and see what changes.', 'Lo que pasa cuando juntas piezas. Mueve cada dibujo y mira qué cambia.'] },
-  air: { name: ['Air', 'Aire'], route: 'air', lead: ['Pneumatics from zero, in six exercises. Pneumatics just means moving things with air. Do them in order.', 'Neumática desde cero, en seis ejercicios. Neumática solo quiere decir mover cosas con aire. Hazlos en orden.'] },
+  air: { name: ['Air', 'Aire'], route: 'air', lead: ['Pneumatics from zero, in seven exercises. Pneumatics just means moving things with air. Do them in order.', 'Neumática desde cero, en siete ejercicios. Neumática solo quiere decir mover cosas con aire. Hazlos en orden.'] },
   build: { name: ['Builds', 'Construir'], route: 'builds', lead: ['Missions, not instructions. There are hints if you get stuck, and many right answers.', 'Misiones, no instrucciones. Hay pistas si te atascas, y muchas respuestas correctas.'] },
 };
 
@@ -190,13 +190,33 @@ export const concepts: Concept[] = [
     oops: ['Does it get stuck? Use loose pins at both ends of the rod.', '¿Se atasca? Usa pasadores sueltos en las dos puntas de la barra.'],
   },
   {
+    id: 'push-rod', cat: 'move', lab: 'pushRod', links: ['worm', 'axle', 'dump', 'bent-axle'],
+    name: ['The rod that pushes by turning', 'La varilla que empuja al girar'],
+    short: ['Looks like a cylinder, but uses no air.', 'Parece un cilindro, pero no usa aire.'],
+    what: ['It is called a linear actuator. There is a screw inside: turn the axle at its end and the rod slowly comes out. It is strong and stays where you leave it.', 'Se llama actuador lineal. Tiene un tornillo adentro: giras el eje de la punta y la varilla sale despacio. Es fuerte y se queda donde la dejas.'],
+    like: ['A glue stick: you turn the bottom and the glue comes up.', 'Una barra de pegamento: giras abajo y el pegamento sube.'],
+    task: ['Let go of the axle while the rod is out. Does it go back?', 'Suelta el eje cuando la varilla esté afuera. ¿Se regresa?'],
+    hands: ['Look for a tube with no hose nozzles and a cross hole at one end. Put an axle in and turn it with your fingers.', 'Busca un tubo sin boquillas para manguera y con un agujero en cruz en una punta. Mete un eje y gíralo con los dedos.'],
+    oops: ['Does it click? It reached the end. Turn the other way and never pull the rod by force.', '¿Suena clic? Llegó al final. Gira al otro lado y nunca jales la varilla a la fuerza.'],
+  },
+  {
+    id: 'bent-axle', cat: 'move', lab: 'bent', links: ['axle', 'corner', 'push-rod'],
+    name: ['An axle that bends', 'Un eje que se dobla'],
+    short: ['The universal joint.', 'La unión universal.'],
+    what: ['This joint connects two axles that do not point the same way. You turn one and the other turns too.', 'Esta unión conecta dos ejes que no apuntan al mismo lado. Giras uno y el otro también gira.'],
+    like: ['Your wrist: your hand can point somewhere else and still turn with your arm.', 'Tu muñeca: la mano puede apuntar a otro lado y aun así girar con el brazo.'],
+    task: ['Bend it more and more while it turns.', 'Dóblalo cada vez más mientras gira.'],
+    hands: ['Put an axle in each side of the joint. Hold one loosely, bend it, and turn the other.', 'Pon un eje en cada lado de la unión. Sostén uno sin apretar, dóblalo y gira el otro.'],
+    oops: ['Does it flop around? Hold both axles with beams, close to the joint.', '¿Se cae para los lados? Sostén los dos ejes con vigas, cerca de la unión.'],
+  },
+  {
     id: 'cylinder', cat: 'air', lab: 'airDirect', links: ['crank', 'valve'],
     name: ['1. Your first push', '1. Tu primer empujón'],
     short: ['Pump, one hose and a cylinder.', 'Bomba, una manguera y un cilindro.'],
     what: ['The pump pushes air through the hose. The air fills the cylinder, a tube with a sliding disc and a rod, and pushes the rod out. It has two nozzles: one side pushes out, the other pulls in.', 'La bomba empuja aire por la manguera. El aire llena el cilindro, un tubo con un disco que se desliza y una varilla, y empuja la varilla hacia afuera. Tiene dos boquillas: una empuja y la otra recoge.'],
     like: ['Blowing into a syringe: the air has nowhere to go, so it moves the plunger.', 'Soplar dentro de una jeringa: el aire no tiene a dónde ir, así que mueve el émbolo.'],
-    task: ['Press the pump three times. Then move the hose to B and pump three more.', 'Presiona la bomba tres veces. Luego pasa la manguera a B y bombea tres veces más.'],
-    hands: ['Find these in your set. The pump is the piece you press: a wide one with a spring, or a thin tube you push and pull. The cylinder is a tube with a rod and two nozzles. Connect them with one hose and press the pump.', 'Búscalos en tu set. La bomba es la que se presiona: una ancha con resorte, o un tubo delgado que empujas y jalas. El cilindro es un tubo con una varilla y dos boquillas. Conéctalos con una manguera y presiona la bomba.'],
+    task: ['Push the pump three times. Then move the hose to B and pump three more.', 'Empuja la bomba tres veces. Luego pasa la manguera a B y bombea tres veces más.'],
+    hands: ['Find these in your set. The pump is the piece you push: usually a thin tube you push and pull, sometimes a wide one with a spring. The cylinder is a tube with a rod and two nozzles. Connect them with one hose and press the pump.', 'Búscalos en tu set. La bomba es la que se empuja: casi siempre un tubo delgado que empujas y jalas, a veces una ancha con resorte. El cilindro es un tubo con una varilla y dos boquillas. Conéctalos con una manguera y presiona la bomba.'],
     oops: ['Nothing moves? Push the hose on all the way, and leave the other nozzle open so the old air can leave.', '¿No se mueve nada? Mete la manguera hasta el fondo y deja libre la otra boquilla para que salga el aire viejo.'],
   },
   {
@@ -215,8 +235,8 @@ export const concepts: Concept[] = [
     short: ['The tank works like a battery.', 'El tanque funciona como una batería.'],
     what: ['Without a tank, you pump for every move. With a tank, you pump first, store the air, and then make several moves in a row.', 'Sin tanque, bombeas para cada movimiento. Con tanque, primero bombeas, guardas el aire y luego haces varios movimientos seguidos.'],
     like: ['A water bottle filled before the walk, instead of looking for a tap each time.', 'Una botella de agua que llenas antes de caminar, en vez de buscar una llave cada vez.'],
-    task: ['Fill the tank with 12 presses. How many moves can you make before it is empty?', 'Llena el tanque presionando 12 veces. ¿Cuántos movimientos logras antes de que se vacíe?'],
-    hands: ['The tank is the closed container with a nozzle at each end. Put it between the pump and the switch. No tank in your set? Skip this one: everything else works without it.', 'El tanque es el recipiente cerrado con una boquilla en cada punta. Ponlo entre la bomba y la llave. ¿Tu set no trae? Sáltate este: todo lo demás funciona sin él.'],
+    task: ['Fill the tank with 12 pushes. Watch the round gauge. How many moves can you make before it is empty?', 'Llena el tanque empujando 12 veces. Mira el medidor redondo. ¿Cuántos movimientos logras antes de que se vacíe?'],
+    hands: ['The tank is the closed container with a nozzle at each end. Put it between the pump and the switch. If you have the round gauge, add it with a T: the needle shows how much air is left. No tank in your set? Skip this one: everything else works without it.', 'El tanque es el recipiente cerrado con una boquilla en cada punta. Ponlo entre la bomba y la llave. Si tienes el medidor redondo, agrégalo con una T: la aguja muestra cuánto aire queda. ¿Tu set no trae? Sáltate este: todo lo demás funciona sin él.'],
     oops: ['Does it empty by itself? Air escapes from a loose hose. Listen for it, and push the hoses in again.', '¿Se vacía solo? El aire se escapa por una manguera floja. Escucha dónde suena y vuelve a meter las mangueras.'],
   },
   {
@@ -240,8 +260,18 @@ export const concepts: Concept[] = [
     oops: ['Does it drop things? Add something soft or rubbery to the fingertips: grip matters more than force.', '¿Se le caen las cosas? Pon algo blando o de goma en las puntas: el agarre importa más que la fuerza.'],
   },
   {
+    id: 'air-sizes', cat: 'air', lab: 'airSizes', links: ['cylinder', 'air-lab', 'dump', 'push-rod'],
+    name: ['6. Small, long or thick', '6. Pequeño, largo o grueso'],
+    short: ['Which cylinder to choose.', 'Qué cilindro elegir.'],
+    what: ['Thick means strong. Long means it reaches far. Small means quick. The bigger it is, the more air it needs.', 'Grueso es fuerte. Largo llega lejos. Pequeño es rápido. Mientras más grande, más aire necesita.'],
+    like: ['Pushing a door with your whole hand or with one finger: more surface, more push.', 'Empujar una puerta con toda la mano o con un dedo: más superficie, más empuje.'],
+    task: ['Pump each cylinder until its rod is all the way out. Count the pushes.', 'Bombea cada cilindro hasta que la varilla salga del todo. Cuenta los empujones.'],
+    hands: ['Connect the pump to one cylinder, then another. Put the same book on each rod. Which one lifts it?', 'Conecta la bomba a un cilindro y luego a otro. Pon el mismo libro sobre cada varilla. ¿Cuál lo levanta?'],
+    oops: ['Not strong enough? Do not just pump harder: change to the thick one, or push farther from the hinge.', '¿Le falta fuerza? No solo bombees más duro: cambia al grueso, o empuja más lejos de la bisagra.'],
+  },
+  {
     id: 'air-lab', cat: 'air', lab: 'airArm', links: ['air-claw', 'air-arm', 'barrier'],
-    name: ['6. Your own air machine', '6. Tu propia máquina de aire'],
+    name: ['7. Your own air machine', '7. Tu propia máquina de aire'],
     short: ['Now you decide what moves.', 'Ahora tú decides qué se mueve.'],
     what: ['Mission: make something open, lift or jump using one cylinder and one switch. A door, a mouth, a dump truck, a trap for a toy.', 'Misión: haz que algo se abra, se levante o salte con un cilindro y una llave. Una puerta, una boca, un volquete, una trampa para un juguete.'],
     like: ['Bus doors: that “psst” when they open is a cylinder too.', 'Las puertas de los buses: ese “psst” al abrirse también es un cilindro.'],
@@ -259,6 +289,57 @@ export const concepts: Concept[] = [
       ],
     },
     oops: ['Only use the toy pump. Never connect a bicycle pump or a compressor, and keep your face away from the hoses.', 'Usa solo la bomba del juguete. Nunca conectes una bomba de bicicleta ni un compresor, y aleja la cara de las mangueras.'],
+  },
+  {
+    id: 'dump', cat: 'build', lab: 'dump', links: ['air-sizes', 'push-rod', 'lever'],
+    name: ['A dump truck', 'Un volquete'],
+    short: ['Uses: a cylinder or a push rod.', 'Usa: un cilindro o una varilla que gira.'],
+    what: ['Mission: make a box that tips over and empties itself.', 'Misión: haz una caja que se incline y se vacíe sola.'],
+    like: ['Real dump trucks: the shiny tube under the bed is a cylinder.', 'Los volquetes de verdad: el tubo brillante debajo de la caja es un cilindro.'],
+    task: ['Compare air with the push rod. Which one is faster? Which one stops better?', 'Compara el aire con la varilla que gira. ¿Cuál es más rápido? ¿Cuál se detiene mejor?'],
+    build: {
+      need: ['Beams, 4 or more loose pins, 1 cylinder (pump, switch, hoses) or 1 push rod, a small box', 'Vigas, 4 o más pasadores sueltos, 1 cilindro (bomba, llave, mangueras) o 1 varilla que gira, una cajita'],
+      hints: [
+        ['Join the box to the base with two loose pins at the back. That is the hinge.', 'Une la caja a la base con dos pasadores sueltos atrás. Esa es la bisagra.'],
+        ['Lift the box with your finger and notice where it is easy. The rod goes there.', 'Levanta la caja con un dedo y fíjate dónde es fácil. Ahí va la varilla.'],
+        ['Both ends of the cylinder need one loose pin each, because it tilts while it pushes.', 'Las dos puntas del cilindro necesitan un pasador suelto cada una, porque se inclina mientras empuja.'],
+      ],
+      twists: [['Add wheels and a back door that opens by itself.', 'Ponle ruedas y una puerta trasera que se abra sola.'], ['Turn the push rod with a motor.', 'Gira la varilla con un motor.']],
+    },
+  },
+  {
+    id: 'croc', cat: 'build', lab: 'croc', links: ['cylinder', 'valve', 'lever'],
+    name: ['A crocodile that bites', 'Un cocodrilo que muerde'],
+    short: ['Uses: one small cylinder and one switch.', 'Usa: un cilindro pequeño y una llave.'],
+    what: ['Mission: make a mouth that snaps shut when you move the switch.', 'Misión: haz una boca que se cierre de golpe cuando mueves la llave.'],
+    like: ['A stapler, with somebody pushing from behind.', 'Una engrapadora, con alguien empujando desde atrás.'],
+    task: ['Open and bite. Watch how little the rod moves.', 'Abre y muerde. Mira qué poquito se mueve la varilla.'],
+    build: {
+      need: ['1 small cylinder, 1 pump, 1 switch, hoses, 2 long beams, loose pins', '1 cilindro pequeño, 1 bomba, 1 llave, mangueras, 2 vigas largas, pasadores sueltos'],
+      hints: [
+        ['Make two jaws with one loose pin as a hinge. Leave 2 holes behind the hinge.', 'Haz dos mandíbulas con un pasador suelto como bisagra. Deja 2 agujeros detrás de la bisagra.'],
+        ['Push that short end with your finger: the mouth moves. The rod goes right there.', 'Empuja esa punta corta con el dedo: la boca se mueve. Justo ahí va la varilla.'],
+        ['Fix the other end of the cylinder to the body. Then connect the hoses.', 'Sujeta la otra punta del cilindro al cuerpo. Después conecta las mangueras.'],
+      ],
+      twists: [['Add the tank, fill it, and it bites the moment you touch the switch.', 'Agrega el tanque, llénalo, y muerde apenas tocas la llave.'], ['Use a T and a second cylinder to move the tail too.', 'Usa una T y otro cilindro para mover también la cola.']],
+    },
+  },
+  {
+    id: 'robot', cat: 'build', lab: 'robot', links: ['air-arm', 'air-claw', 'tank'],
+    name: ['A robot arm with two switches', 'Un brazo robot con dos llaves'],
+    short: ['Uses: two cylinders, two switches and the tank.', 'Usa: dos cilindros, dos llaves y el tanque.'],
+    what: ['Mission: pick up a small ball and put it somewhere else, using only the switches.', 'Misión: recoge una bolita y ponla en otro lado usando solo las llaves.'],
+    like: ['The claw machine at the arcade.', 'La máquina de la garra en los juegos.'],
+    task: ['Grab the ball and lift it. What happens if you lift first?', 'Agarra la bola y súbela. ¿Qué pasa si subes primero?'],
+    build: {
+      need: ['2 cylinders, 2 switches, 1 pump, the tank, 1 T connector for the hoses, beams, loose pins', '2 cilindros, 2 llaves, 1 bomba, el tanque, 1 conector en T para las mangueras, vigas, pasadores sueltos'],
+      hints: [
+        ['Build two separate things: an arm that lifts, and a hand that closes. Test each one alone.', 'Arma dos cosas separadas: un brazo que sube y una mano que se cierra. Prueba cada una sola.'],
+        ['After the tank, put a T: one hose to the middle nozzle of each switch.', 'Después del tanque pon una T: una manguera a la boquilla del medio de cada llave.'],
+        ['Use the small cylinder for the hand, so the arm has less weight to lift.', 'Usa el cilindro pequeño para la mano, así el brazo tiene menos peso que levantar.'],
+      ],
+      twists: [['Make it turn from side to side too.', 'Haz que también gire a los lados.'], ['Race: who moves five balls faster?', 'Carrera: ¿quién mueve cinco bolas más rápido?']],
+    },
   },
   {
     id: 'bridge', cat: 'build', lab: 'bridge', links: ['triangle', 'beam'],
@@ -392,7 +473,7 @@ export const rules: Both[] = [
 ];
 
 /** What to look for in sets people already have. Plain references; nothing here is copied from their materials. */
-export const sets: { name: string; what: Both; find: Both[]; start: string[] }[] = [
+export const sets: { name: string; what: Both; find: Both[]; start: string[]; guide?: string }[] = [
   {
     name: 'LEGO Education BricQ Motion Prime',
     what: ['No motors, no screens: your hands do the work. It has the air parts, so it is the one for the Air exercises.', 'Sin motores ni pantallas: el trabajo lo hacen tus manos. Trae las piezas de aire, así que es el indicado para los ejercicios de Aire.'],
@@ -413,6 +494,19 @@ export const sets: { name: string; what: Both; find: Both[]; start: string[] }[]
       ['Turn it by hand before you program. If it is stiff in your hand, it will be stiff for the motor.', 'Gíralo con la mano antes de programar. Si está duro para ti, estará duro para el motor.'],
     ],
     start: ['gears', 'axle', 'crank'],
+  },
+  {
+    name: '33-piece pneumatic kit (Gobricks)',
+    what: ['It has the parts that move, but no beams or pins: build the structure with another set. It has its own guide, one idea per screen.', 'Trae las partes que se mueven, pero no vigas ni pasadores: arma la estructura con otro set. Tiene su propia guía, con una idea por pantalla.'],
+    find: [
+      ['2 thin pumps, 2 switches, 1 tank, 1 round gauge, hoses and T connectors.', '2 bombas delgadas, 2 llaves, 1 tanque, 1 medidor redondo, mangueras y conectores en T.'],
+      ['4 cylinders: 2 small, 1 long and 1 thick. They have two nozzles for hoses.', '4 cilindros: 2 pequeños, 1 largo y 1 grueso. Tienen dos boquillas para mangueras.'],
+      ['4 “push rods”, with no nozzles. They do not use air: you turn them.', '4 “varillas de empuje”, sin boquillas. No usan aire: se giran.'],
+      ['2 metal joints that let an axle bend.', '2 uniones de metal para que un eje se doble.'],
+      ['2 blocks that hold the big push rods to a beam, and 5 small holders that join a hose to an axle.', '2 bloques que sujetan las varillas grandes a una viga, y 5 soportes pequeños que unen una manguera con un eje.'],
+    ],
+    start: ['croc', 'dump', 'robot'],
+    guide: 'kit',
   },
   {
     name: 'ELECFREAKS (micro:bit)',

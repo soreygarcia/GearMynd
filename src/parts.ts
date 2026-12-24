@@ -188,7 +188,7 @@ function build(shape: string): THREE.BufferGeometry[] {
     case 'cone': return [cylinder(0.5, 1, 0, 0.02)];
     case 'tire': return [cylinder(1.25, 0.95), cylinder(0.7, 1.05)];
     case 'ring': return [new THREE.TorusGeometry(0.44, 0.06, 8, 32)];
-    case 'spring': return [new THREE.TubeGeometry(new Helix(0.42, 1 / 5, 5), 100, 0.05, 6)];
+    case 'fork': return [...[-1, 1].map<THREE.BufferGeometry>((side) => new THREE.BoxGeometry(0.16, 0.44, 0.8).translate(side * 0.34, 0, 0.3)), cylinder(0.45, 0.6, 0.9)];
     case 'blade': {
       const s = new THREE.Shape();
       s.moveTo(0, 0);
