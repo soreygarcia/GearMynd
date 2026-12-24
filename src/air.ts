@@ -1,8 +1,8 @@
 /** Pneumatics: a small, simplified model of air going from the pump to a cylinder. */
-import { arrow, beam, beamTo, pin, text, weights } from './draw';
 import { t } from './i18n';
 import type { Control, Lab, State } from './labs';
-import { U, clamp, deg, joint, num, type Point } from './mech';
+import { U, clamp, joint, num, type Point } from './mech';
+import { at, bar, beam, beamTo, box, label, part, pin, tube, weights, type Part, type Tone } from './parts';
 
 /** Pump strokes needed to move the cylinder all the way. */
 export const STROKE = 3;
@@ -26,88 +26,98 @@ export function pump(s: State): void {
 
 type Kind = 'direct' | 'valve' | 'arm' | 'claw';
 
-const hose = (d: string, on: boolean, cls = '') => `<path class="hose-edge" d="${d}"/><path class="hose ${on ? 'full' : ''} ${cls}" d="${d}"/>`;
+const place = (p: Point, z = 0) => at(p.x, p.y, z);
 
-/** A cylinder from `base` towards `tip`. Returns the drawing and where its two hoses go. */
+/** A cylinder from `base` towards `tip`, and where its two hoses go. */
 function cylinder(base: Point, tip: Point, barrel: number, s: State) {
   const angle = Math.atan2(tip.y - base.y, tip.x - base.x);
   const length = Math.hypot(tip.x - base.x, tip.y - base.y);
-  const piston = clamp(14 + s.pos * (barrel - 32), 14, barrel - 18);
-  const at = (along: number, side: number): Point => ({
-    x: base.x + along * Math.cos(angle) + side * Math.sin(angle),
-    y: base.y + along * Math.sin(angle) - side * Math.cos(angle),
-  });
-  const svg = `<g transform="translate(${base.x} ${base.y}) rotate(${deg(angle)})">` +
-    `<rect class="barrel" x="0" y="-19" width="${barrel}" height="38" rx="6"/>` +
-    `<rect class="air ${s.valve > 0 ? 'full' : ''}" x="4" y="-15" width="${piston - 4}" height="30" rx="3"/>` +
-    `<rect class="air ${s.valve < 0 ? 'full' : ''}" x="${piston + 8}" y="-15" width="${Math.max(0, barrel - piston - 12)}" height="30" rx="3"/>` +
-    `<rect class="piston" x="${piston}" y="-16" width="8" height="32" rx="2"/><rect class="piston" x="${piston + 6}" y="-4" width="${Math.max(6, length - piston - 6)}" height="8" rx="3"/>` +
-    `<rect class="nozzle" x="8" y="-30" width="9" height="12"/><rect class="nozzle" x="${barrel - 17}" y="-30" width="9" height="12"/></g>`;
-  return { svg: svg + pin(base) + pin(tip, 'free'), low: at(12.5, 30), high: at(barrel - 12.5, 30) };
+  const piston = clamp(24 + s.pos * (barrel - 42), 24, barrel - 18);
+  const along = (d: number, side = 0): Point => ({ x: base.x + d * Math.cos(angle) + side * Math.sin(angle), y: base.y + d * Math.sin(angle) - side * Math.cos(angle) });
+  /** A round piece along the cylinder, between two distances. */
+  const round = (from: number, to: number, r: number, tone: Tone) => bar(along(from), along(to), 0, tone, r);
+  const parts = [
+    round(16, 20, 0.52, 'base'), round(barrel - 4, barrel, 0.52, 'base'), round(piston - 3, piston + 3, 0.43, 'dark'), round(piston, length - 8, 0.12, 'dark'),
+    part('beam:1', place(base)), part('beam:1', place(tip)), pin(base, -0.5, true), pin(tip, -0.5, true),
+    ...(s.valve > 0 ? [round(20, piston - 3, 0.4, 'air')] : []), ...(s.valve < 0 && piston + 5 < barrel - 5 ? [round(piston + 3, barrel - 4, 0.4, 'air')] : []),
+    bar(along(24, 16), along(24, 30), 0, 'base', 0.12), bar(along(barrel - 9, 16), along(barrel - 9, 30), 0, 'base', 0.12), round(18, barrel - 2, 0.48, 'clear'),
+  ];
+  return { parts, low: along(24, 30), high: along(barrel - 9, 30) };
 }
 
-function draw(kind: Kind, s: State): string {
-  const squeeze = s.press * 34;
+function draw(kind: Kind, s: State): Part[] {
+  const squeeze = s.press * 26;
   const hasAir = s.air > 0.05;
-  let load = '';
+  let load: Part[];
   let base: Point = { x: 520, y: 335 };
-  let tip: Point = { x: 520, y: 200 - s.pos * 82 };
+  let tip: Point = { x: 520, y: 200 - s.pos * 72 };
   let barrel = 115;
 
   if (kind === 'arm') {
     const pivot = { x: 440, y: 250 };
     base = { x: 520, y: 350 };
     tip = joint(pivot, 2 * U, base, 100 + s.pos * 66, -1);
-    barrel = 80;
+    barrel = 84;
     const a = Math.atan2(tip.y - pivot.y, tip.x - pivot.x);
     const end = { x: pivot.x + 4 * U * Math.cos(a), y: pivot.y + 4 * U * Math.sin(a) };
-    load = beam(440, 250, 4, Math.PI / 2) + `<path class="rope" d="M${end.x} ${end.y}v26"/>` + weights(end.x, end.y + 62, 2, 'load') + beamTo(pivot, end, 5, 'out') + pin(pivot, 'free') + pin(end, 'free');
+    load = [beam(440, 250, -2, 4, Math.PI / 2), beam(440, 370, -1, 3), pin({ x: 440, y: 370 }, -1.5), beamTo(pivot, end, -1, 5, 'out'), pin(pivot, -1.5, true),
+      tube([place(end, -1), at(end.x, end.y + 34, -1)], 'dark', 0.05), box(end.x, end.y + 50, -1, [1.1, 0.8, 0.9], 'green')];
   } else if (kind === 'claw') {
-    const open = s.pos * 55 - 12;
+    const open = ((s.pos * 55 - 12) * Math.PI) / 180;
     const phi = ((27 - s.pos * 55) * Math.PI) / 180;
     base = { x: 520, y: 366 };
     tip = { x: 520, y: 200 + 60 * Math.tan(phi) };
-    barrel = 94;
-    const jaw = (side: 1 | -1) => {
+    barrel = 98;
+    load = [part('ball', at(520, 118, -1), { scale: [1.2, 1.2, 1.2], tone: 'green' }), beam(440, 200, -2, 5)];
+    for (const side of [1, -1]) {
       const p = { x: 520 + side * 60, y: 200 };
-      return `<path class="bar out" d="M${p.x} ${p.y}L${tip.x} ${tip.y}"/>` + beam(p.x, p.y, 3, -Math.PI / 2 + (side * open * Math.PI) / 180, 'out') + pin(p, 'free');
-    };
-    load = `<circle class="ball" cx="520" cy="118" r="24"/>` + jaw(1) + jaw(-1);
+      load.push(bar(p, tip, -1, 'out', 0.18), beam(p.x, p.y, -1, 3, -Math.PI / 2 + side * open, 'out'), pin(p, -1.5, true));
+    }
   } else {
-    load = weights(tip.x, tip.y - 14, 2, 'load');
+    load = [...weights(tip.x, tip.y - 20, 0, 2, 'out'), beam(480, 335, -1, 3)];
   }
 
   const cyl = cylinder(base, tip, barrel, s);
-  const curve = (from: Point, to: Point, dx = 60) => `M${from.x} ${from.y}C${from.x + dx} ${from.y} ${to.x - dx} ${to.y} ${to.x} ${to.y}`;
+  /** A hose that leaves sideways, hangs a little and arrives sideways. */
+  const hose = (from: Point, to: Point, on: boolean, sag = 14) => {
+    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + sag };
+    return tube([place(from), at(from.x + 14, from.y), place(mid, 0.5), at(to.x - 14, to.y), place(to)], on ? 'air' : 'base', 0.1);
+  };
   const out: Point = { x: 118, y: 262 };
-  let pipes: string;
-  let middle = '';
+  const parts = [...load, ...cyl.parts];
   if (kind === 'direct') {
-    pipes = hose(curve(out, s.valve > 0 ? cyl.low : cyl.high, 130), hasAir || s.press > 0) +
-      text(cyl.low.x - 8, cyl.low.y + 26, t('A: pushes', 'A: empuja'), '', 'end') + text(cyl.high.x - 8, cyl.high.y - 14, t('B: pulls', 'B: jala'), '', 'end');
+    parts.push(hose(out, s.valve > 0 ? cyl.low : cyl.high, hasAir || s.press > 0, 40), label(cyl.low.x - 10, cyl.low.y + 28, 0, 'A'), label(cyl.high.x - 10, cyl.high.y - 26, 0, 'B'));
   } else {
     const v = { x: 330, y: 215 };
-    pipes = (s.tank ? hose(`M118 262C140 262 140 330 160 330`, hasAir) + hose(`M262 330C300 330 262 215 ${v.x - 30} 215`, hasAir) : hose(curve(out, { x: v.x - 30, y: v.y }), hasAir)) +
-      hose(curve({ x: v.x + 28, y: v.y + 28 }, cyl.low, 40), s.valve > 0) + hose(curve({ x: v.x + 28, y: v.y - 28 }, cyl.high, 40), s.valve < 0);
+    const mouth = (x: number, y: number) => part('rod', at(x, y), { face: 'x', scale: [0.22, 0.22, 0.4], tone: 'base' });
     if (s.tank) {
-      const level = (s.air / capacity(s)) * 92;
-      middle += `<rect class="barrel" x="160" y="306" width="102" height="48" rx="20"/><rect class="air full" x="165" y="311" width="${level}" height="38" rx="${Math.min(16, level / 2)}"/>` + text(211, 378, t('Tank', 'Tanque'));
-    }
+      const level = s.air / capacity(s);
+      const middle = { x: 211, y: 330 };
+      parts.push(hose(out, { x: 152, y: 330 }, hasAir, 0), hose({ x: 270, y: 330 }, { x: v.x - 38, y: v.y }, hasAir, 0), part('rod', place(middle), { face: 'x', scale: [1.15, 1.15, 2.6], tone: 'clear' }),
+        ...[-1, 1].map((side) => part('rod', at(middle.x + side * 54, 330), { face: 'x', scale: [1.2, 1.2, 0.15], tone: 'base' })), label(211, 372, 0, t('Tank', 'Tanque')));
+      if (level > 0.02) parts.push(part('rod', at(middle.x - 52 + level * 52, 330), { face: 'x', scale: [0.95, 0.95, level * 2.6], tone: 'air' }));
+    } else parts.push(hose(out, { x: v.x - 38, y: v.y }, hasAir, 20));
     // The lever leans toward the hose that gets the air.
-    const lean = s.valve * 32;
-    middle += `<rect class="nozzle" x="${v.x - 40}" y="${v.y - 5}" width="14" height="10"/><rect class="nozzle" x="${v.x + 22}" y="${v.y - 33}" width="14" height="10"/><rect class="nozzle" x="${v.x + 22}" y="${v.y + 23}" width="14" height="10"/>` +
-      `<rect class="solid" x="${v.x - 28}" y="${v.y - 42}" width="54" height="84" rx="8"/><g transform="translate(${v.x} ${v.y})"><path class="lever-arm" d="M0 0L0 ${lean}"/><circle class="knob" cy="${lean}" r="11"/></g>` +
-      text(v.x - 2, v.y - 56, t('Switch', 'Llave')) + (s.valve ? '' : text(v.x - 2, v.y + 66, t('Closed', 'Cerrada')));
+    const lean = s.valve * 0.6;
+    parts.push(hose({ x: v.x + 38, y: v.y + 28 }, cyl.low, s.valve > 0), hose({ x: v.x + 38, y: v.y - 28 }, cyl.high, s.valve < 0),
+      box(v.x, v.y, 0, [1.4, 2.1, 1.1], 'solid'), mouth(v.x - 34, v.y), mouth(v.x + 34, v.y + 28), mouth(v.x + 34, v.y - 28),
+      tube([at(v.x, v.y, 0.5), at(v.x, v.y + lean * 40, 1.6)], 'in', 0.14), part('ball', at(v.x, v.y + lean * 40, 1.6), { scale: [0.5, 0.5, 0.5], tone: 'in' }),
+      label(v.x, v.y - 66, 0, s.valve ? t('Switch', 'Llave') : t('Switch: closed', 'Llave: cerrada')));
   }
-  const spring = Array.from({ length: 7 }, (_, i) => `L${i % 2 ? 58 : 102} ${160 + squeeze + ((52 - squeeze) * (i + 1)) / 8}`).join('');
-  const pumpSvg = `<rect class="piston" x="74" y="${148 + squeeze}" width="12" height="80"/><path class="spring" d="M80 ${156 + squeeze}${spring}L80 212"/><rect class="in-body solid" x="46" y="${132 + squeeze}" width="68" height="20" rx="8"/>` +
-    `<rect class="barrel" x="56" y="212" width="48" height="84" rx="8"/><rect class="air ${s.press ? 'full' : ''}" x="60" y="${216 + squeeze}" width="40" height="${76 - squeeze}" rx="4"/><rect class="nozzle" x="102" y="257" width="16" height="10"/>` +
-    arrow(80, 84, 80, 118, 'in') + text(80, 72, t('Press', 'Presiona'), 'in') + text(80, 320, t('Pump', 'Bomba'));
-  return pipes + load + cyl.svg + middle + pumpSvg;
+  const top = 140 + squeeze;
+  const gap = (212 - top - 10) / U;
+  parts.push(
+    part('rod', at(80, 255), { face: 'y', scale: [1.3, 1.3, 2.1], tone: 'clear' }), part('rod', at(80, 298), { face: 'y', scale: [1.4, 1.4, 0.2] }), part('rod', at(80, 212), { face: 'y', scale: [1.4, 1.4, 0.15] }),
+    bar({ x: 80, y: top }, { x: 80, y: 238 + squeeze }, 0, 'dark', 0.13), part('rod', at(80, 238 + squeeze), { face: 'y', scale: [1.15, 1.15, 0.15], tone: 'dark' }),
+    part('spring', at(80, (top + 212) / 2 + 2), { face: 'y', scale: [1, 1, gap] }), part('rod', at(80, top), { face: 'y', scale: [1.7, 1.7, 0.4], tone: 'in' }),
+    part('rod', at(110, 262), { face: 'x', scale: [0.22, 0.22, 0.5] }), label(80, 330, 0, t('Pump', 'Bomba')), label(80, 104, 0, t('Press', 'Presiona'), 'in'),
+  );
+  return parts;
 }
 
 function airLab(kind: Kind, tank = 0): Lab {
   return {
+    view: { yaw: 0.28, pitch: 0.22 },
     state: { air: 0, pos: 0, valve: kind === 'direct' ? 1 : 0, press: 0, tank },
     controls(): Control[] {
       const pumpButton: Control = { type: 'button', label: t('Press the pump', 'Presionar la bomba'), act: pump };
@@ -118,7 +128,7 @@ function airLab(kind: Kind, tank = 0): Lab {
       return [pumpButton, { type: 'seg', key: 'valve', label: t('Switch', 'Llave'), options: [[1, names[0]], [0, t('Closed', 'Cerrada')], [-1, names[1]]] }];
     },
     step: flow,
-    draw: (s) => draw(kind, s),
+    parts: (s) => draw(kind, s),
     facts: (s) => [
       [t('Air ready', 'Aire listo'), `${num(s.air, 0)} / ${capacity(s)}`],
       [t('Rod', 'Varilla'), s.pos > 0.98 ? t('All the way out', 'Afuera del todo') : s.pos < 0.02 ? t('All the way in', 'Adentro del todo') : t('Part way', 'A medio camino')],

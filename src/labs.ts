@@ -1,9 +1,10 @@
 /** The moving drawings. Blue = what you move; orange = what comes out. */
-import { arrow, beam, beamTo, cross, gear, measure, pin, rack, rod, text, turn, weights, worm } from './draw';
 import { airLabs } from './air';
 import { t } from './i18n';
+import { at, axle as axlePart, bar, beam, beamTo, box, gear, label, part, pin, tube, turnArrow, weights, type Part, type Tone } from './parts';
+import type { View } from './stage';
 import {
-  TAU, U, clamp, deg, fitsHoles, gearDistance, gearRadius, joint, leverEffort, meshAngle, num, rackPerTurn,
+  TAU, U, clamp, fitsHoles, gearDistance, gearRadius, joint, leverEffort, meshAngle, num, rackPerTurn,
   sliderPosition, speedRatio, type Point,
 } from './mech';
 
@@ -24,7 +25,9 @@ export interface Lab {
   pivot?(s: State): Point;
   /** Turning limit (radians) for mechanisms that can't go all the way around. */
   limit?(s: State): number;
-  draw(s: State): string;
+  parts(s: State): Part[];
+  /** Where to look from, when the usual corner isn't the best one. */
+  view?: View;
   facts(s: State): [string, string][];
   say(s: State): string;
 }
@@ -51,10 +54,9 @@ const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? 
 const beamLab: Lab = {
   state: { n: 7 },
   controls: () => [{ type: 'range', key: 'n', label: t('Holes', 'Agujeros'), min: 2, max: 13 }],
-  draw(s) {
+  parts(s) {
     const x = 320 - ((s.n - 1) * U) / 2;
-    return beam(x, 180, s.n) + measure(x, x + (s.n - 1) * U, 230, plural(s.n - 1, t('space', 'espacio'), t('spaces', 'espacios'))) +
-      measure(x, x + U, 120, '') + text(x + 20, 104, '8 mm');
+    return [beam(x, 200, 0, s.n), label(x, 158, 0.5, '1'), label(x + (s.n - 1) * U, 158, 0.5, String(s.n))];
   },
   facts: (s) => [[t('Holes', 'Agujeros'), num(s.n)], [t('First to last hole', 'Distancia entre extremos'), `${(s.n - 1) * 8} mm`], [t('Total length', 'Largo total'), `${s.n * 8} mm`]],
   say: (s) => t(`From first to last you count ${plural(s.n - 1, 'space', 'spaces')}: always one less than the holes. When you design, count the spaces.`, `De la primera a la última hay ${plural(s.n - 1, t('space', 'espacio'), t('spaces', 'espacios'))}, uno menos que agujeros. Lo que cuenta al diseñar son los espacios.`),
@@ -72,9 +74,9 @@ const pinLab: Lab = {
     s.a += s.v * dt;
   },
   pivot: () => ({ x: 320, y: 120 }),
-  draw(s) {
+  parts(s) {
     const p = { x: 320, y: 120 };
-    return beam(160, 120, 9, 0) + beam(p.x, p.y, 5, Math.PI / 2 - s.a, 'in') + pin(p, s.free ? 'free' : 'tight');
+    return [beam(160, 120, 0, 9), beam(p.x, p.y, 1, 5, Math.PI / 2 - s.a, 'in'), pin(p, 0.5, !!s.free)];
   },
   facts: (s) => [[t('The beam', 'La viga'), s.free ? t('Swings freely', 'Gira suelta') : t('Stays where you leave it', 'Se queda donde la dejas')], [t('Use it for', 'Úsalo para'), s.free ? t('Wheels and hinges', 'Ruedas y bisagras') : t('Structures', 'Estructuras')]],
   say: (s) => s.free
@@ -87,12 +89,9 @@ const axle: Lab = {
   controls: () => [{ type: 'seg', key: 'hole', label: t('Hole', 'Agujero'), options: [[0, t('Round', 'Redondo')], [1, t('Cross', 'En cruz')]] }],
   step: spin,
   pivot: () => ({ x: 320, y: 180 }),
-  draw(s) {
-    const a = s.hole ? s.a : 0;
-    const body = `<rect class="body" x="-78" y="-52" width="156" height="104" rx="52"/>`;
-    const hole = s.hole ? `<g transform="scale(3.7)">${cross('hole')}</g>` : '<circle class="hole" r="34"/>';
-    return `<g transform="translate(320 180)"><g class="beam ${s.hole ? 'out' : ''}" transform="rotate(${deg(a)})">${body}${hole}</g><g class="in-axle" transform="rotate(${deg(s.a)}) scale(3.4)">${cross()}</g></g>` +
-      turn(320, 180, 118, 1, 'in');
+  parts(s) {
+    const piece = s.hole ? gear(320, 200, 0, 24, s.a, 'out') : beam(280, 200, 0, 3);
+    return [piece, axlePart(320, 200, 0.4, 4, s.a, 'in'), turnArrow(320, 200, 2.4, 0.75, 1, 'in')];
   },
   facts: (s) => [[t('The axle', 'El eje'), t('Turns', 'Gira')], [t('The part', 'La pieza'), s.hole ? t('Turns with it', 'Gira con él') : t('Stays still', 'Se queda quieta')]],
   say: (s) => s.hole
@@ -104,18 +103,11 @@ const bush: Lab = {
   state: { on: 0, a: 0 },
   controls: () => [{ type: 'seg', key: 'on', label: t('Bushes', 'Bujes'), options: [[0, t('No bushes', 'Sin bujes')], [1, t('With bushes', 'Con bujes')]] }],
   step: spin,
-  draw(s) {
-    const slide = s.on ? 0 : Math.sin(s.a * 1.3) * 72;
-    const collar = (x: number) => `<rect class="collar" x="${x}" y="158" width="40" height="44" rx="6"/><path class="thin" d="M${x + 20} 158V202"/>`;
-    let teethLines = '';
-    for (let i = 0; i < 24; i++) {
-      const a = s.a + (i / 24) * TAU;
-      if (Math.cos(a) > 0) teethLines += `<path class="thin" d="M${300 + slide} ${180 + 64 * Math.sin(a)}h40"/>`;
-    }
-    const wall = (x: number) => `<rect class="solid" x="${x}" y="100" width="40" height="190" rx="6"/>`;
-    return rod(90, 180, 550, 180) + wall(130) + wall(470) +
-      `<rect class="gear-side" x="${300 + slide}" y="116" width="40" height="128" rx="5"/>${teethLines}` +
-      (s.on ? collar(260) + collar(340) + collar(90) + collar(510) : '');
+  parts(s) {
+    const slide = s.on ? 0 : Math.sin(s.a * 1.3) * 1.9;
+    const across = (shape: string, x: number, tone: Tone, spin = -s.a) => part(shape, [x, 0, 0], { face: 'x', spin, tone });
+    const wall = (x: number) => part('beam:5', [x, -2, 0], { face: 'x', spin: Math.PI / 2 });
+    return [wall(-3), wall(3), across('axle:10', 0, 'dark'), across('gear:24', slide, 'in'), ...(s.on ? [-1, 1, -4, 4].map((x) => across('bush', x, 'out')) : [])];
   },
   facts: (s) => [[t('The gear', 'El engranaje'), s.on ? t('Stays in place', 'Queda en su sitio') : t('Wanders along the axle', 'Se pasea por el eje')]],
   say: (s) => s.on
@@ -126,15 +118,17 @@ const bush: Lab = {
 const connector: Lab = {
   state: { on: 0 },
   controls: () => [{ type: 'seg', key: 'on', label: t('New beam', 'Viga nueva'), options: [[0, t('Apart', 'Separada')], [1, t('Joined', 'Unida')]] }],
-  draw(s) {
-    const y = s.on ? 0 : -44;
-    // The upright beam is seen edge-on, so its holes don't show.
-    return beam(140, 270, 10, 0) +
-      `<g transform="translate(0 ${y})"><rect class="solid out-body" x="342" y="60" width="36" height="${s.on ? 150 : 150}" rx="8"/>` +
-      [84, 124, 164].map((cy) => `<path class="dash" d="M342 ${cy - 10}h36M342 ${cy + 10}h36"/>`).join('') + '</g>' +
-      `<g transform="translate(0 ${y / 2})"><path class="solid in-body" d="M322 210h76a10 10 0 0 1 10 10v50a18 18 0 0 1-36 0v-16h-24v16a18 18 0 0 1-36 0v-50a10 10 0 0 1 10-10Z"/></g>` +
-      pin({ x: 340, y: 270 + y / 2 }) + pin({ x: 380, y: 270 + y / 2 }) +
-      text(120, 320, t('Beam from the front: you see its holes', 'Viga de frente: ves sus agujeros'), '', 'start') + text(396, 90 + y / 2, t('Beam from the edge:', 'Viga de canto:'), '', 'start') + text(396, 110 + y / 2, t('its holes face sideways', 'sus agujeros miran al lado'), '', 'start');
+  parts(s) {
+    const gap = s.on ? 0 : 1.3;
+    const hub = at(380, 200, 1);
+    return [
+      beam(140, 240, 0, 10),
+      // The connector: two holes facing you and one facing sideways.
+      beam(340, 240, 1 + gap, 2, 0, 'in'), part('beam:1', [hub[0], hub[1], 1 + gap], { face: 'x', tone: 'in' }),
+      pin({ x: 340, y: 240 }, 0.5 + gap / 2), pin({ x: 380, y: 240 }, 0.5 + gap / 2),
+      part('pin:2:0', [hub[0] + 0.5 + gap / 2, hub[1], 1 + gap], { face: 'x', tone: 'dark' }),
+      part('beam:5', [hub[0] + 1 + gap, hub[1], 1 + gap], { face: 'x', spin: Math.PI / 2, tone: 'out' }),
+    ];
   },
   facts: () => [[t('Joins', 'Une'), t('Two directions', 'Dos direcciones')], [t('Good for', 'Sirve para'), t('Going from flat to 3D', 'Pasar de plano a 3D')]],
   say: () => t('Pins only stack beams face to face. The connector turns the holes sideways, so your build stops being flat.', 'Los pasadores solo unen vigas una sobre otra. El conector gira los agujeros, y así tu construcción deja de ser plana.'),
@@ -145,9 +139,8 @@ const gearLab: Lab = {
   controls: () => [{ type: 'seg', key: 'n', label: t('Teeth', 'Dientes'), options: teeth(8, 16, 24, 40) }],
   step: spin,
   pivot: () => ({ x: 320, y: 165 }),
-  draw(s) {
-    const r = gearRadius(s.n) * U;
-    return beam(160, 165, 9, 0) + gear(320, 165, s.n, s.a, 'in') + measure(320, 320 + r, 290, plural(gearRadius(s.n), t('space', 'espacio'), t('spaces', 'espacios')));
+  parts(s) {
+    return [beam(160, 200, 0, 9), axlePart(320, 200, 0.5, 3, s.a), gear(320, 200, 1, s.n, s.a, 'in')];
   },
   facts: (s) => [[t('Teeth', 'Dientes'), num(s.n)], [t('Radius', 'Radio'), `${num(gearRadius(s.n) * 8)} mm`]],
   say: () => t('All these teeth are the same size, so big and small gears mesh with each other.', 'Todos estos dientes tienen el mismo tamaño, por eso los engranajes grandes y pequeños encajan entre sí.'),
@@ -164,19 +157,16 @@ const gears: Lab = {
   ],
   step: spin,
   pivot: (s) => ({ x: trainStart(s), y: 175 }),
-  draw(s) {
-    const y = 175;
+  parts(s) {
+    const y = 200;
     const x1 = trainStart(s);
     const x2 = x1 + trainLength(s) * U;
-    const holes = Math.ceil(trainLength(s)) + 3;
-    let out = beam(x1 - U, y, holes, 0);
-    if (s.idler) {
-      const mid = meshAngle(s.a, s.in, s.idler);
-      const mx = x1 + gearDistance(s.in, s.idler) * U;
-      out += gear(mx, y, s.idler, mid) + gear(x2, y, s.out, meshAngle(mid, s.idler, s.out), 'out');
-    } else out += gear(x2, y, s.out, meshAngle(s.a, s.in, s.out), 'out');
-    return out + gear(x1, y, s.in, s.a, 'in') + turn(x1, y, gearRadius(s.in) * U + 24, 1, 'in') +
-      turn(x2, y, gearRadius(s.out) * U + 24, s.idler ? 1 : -1, 'out');
+    const one = (x: number, n: number, a: number, tone: Tone) => [axlePart(x, y, 0.5, 3, a), gear(x, y, 1, n, a, tone)];
+    const out = [beam(x1 - U, y, 0, Math.ceil(trainLength(s)) + 3), ...one(x1, s.in, s.a, 'in'),
+      turnArrow(x1, y, 1.4, gearRadius(s.in) + 0.5, 1, 'in'), turnArrow(x2, y, 1.4, gearRadius(s.out) + 0.5, s.idler ? 1 : -1, 'out')];
+    if (!s.idler) return [...out, ...one(x2, s.out, meshAngle(s.a, s.in, s.out), 'out')];
+    const mid = meshAngle(s.a, s.in, s.idler);
+    return [...out, ...one(x1 + gearDistance(s.in, s.idler) * U, s.idler, mid, 'base'), ...one(x2, s.out, meshAngle(mid, s.idler, s.out), 'out')];
   },
   facts(s) {
     const ratio = speedRatio(s.in, s.out);
@@ -202,16 +192,18 @@ const triangle: Lab = {
     { type: 'seg', key: 'shape', label: t('Shape', 'Forma'), options: [[0, t('Rectangle', 'Rectángulo')], [1, t('With diagonal', 'Con diagonal')], [2, t('Triangle', 'Triángulo')]] },
     { type: 'range', key: 'push', label: t('Push', 'Empuja'), min: 0, max: 10 },
   ],
-  draw(s) {
+  parts(s) {
     const tilt = s.shape === 0 ? s.push * 0.075 : 0;
-    const A = { x: 240, y: 270 };
-    const B = { x: 400, y: 270 };
+    const A = { x: 240, y: 260 };
+    const B = { x: 400, y: 260 };
     const D = { x: A.x + 120 * Math.sin(tilt), y: A.y - 120 * Math.cos(tilt) };
     const C = { x: D.x + 160, y: D.y };
-    const push = s.push ? arrow(D.x - 40 - s.push * 6, D.y, D.x - 28, D.y, 'in') : '';
-    const pins = (s.shape === 2 ? [A, B, D] : [A, B, C, D]).map((p) => pin(p)).join('');
-    const frame = beamTo(A, B, 5) + beamTo(A, D, 4) + (s.shape === 2 ? '' : beamTo(D, C, 5) + beamTo(B, C, 4));
-    return frame + (s.shape ? beamTo(D, B, 6, 'out') : '') + pins + push;
+    const out = [beamTo(A, B, 0, 5), beamTo(A, D, 1, 4)];
+    if (s.shape !== 2) out.push(beamTo(D, C, 0, 5), beamTo(B, C, 1, 4), pin(C, 0.5));
+    if (s.shape) out.push(beamTo(D, B, 2, 6, 'out'));
+    out.push(pin(A, 0.5), ...[B, D].map((p) => (s.shape ? pin(p, 1, false, 3) : pin(p, 0.5))));
+    if (s.push) out.push(tube([at(D.x - 70 - s.push * 6, D.y, 0.5), at(D.x - 48, D.y, 0.5)], 'in', 0.09), part('cone', at(D.x - 40, D.y, 0.5), { face: 'x', scale: [0.45, 0.45, 0.45], tone: 'in' }));
+    return out;
   },
   facts: (s) => [[t('Beams', 'Vigas'), s.shape === 0 ? t('4, 5, 4 and 5', '4, 5, 4 y 5') : s.shape === 1 ? t('The diagonal has 6', 'La diagonal es de 6') : t('4, 5 and 6', '4, 5 y 6')], [t('Bends out of shape', 'Se deforma'), s.shape === 0 ? t('Yes', 'Sí') : 'No']],
   say: (s) => s.shape === 0
@@ -230,11 +222,14 @@ const lever: Lab = {
     const moment = s.push * (10 - s.pivot) - LOAD * s.pivot;
     s.tilt += (Math.sign(moment) * 0.13 - s.tilt) * Math.min(1, dt * 5);
   },
-  draw(s) {
-    const px = 120 + s.pivot * U;
-    const y = 250;
-    return `<path class="solid" d="M${px} ${y}L${px + 34} 330H${px - 34}Z"/>` +
-      `<g transform="rotate(${deg(s.tilt)} ${px} ${y})">${beam(120, y, 11)}${weights(120, y - 20, LOAD, 'load')}${weights(520, y - 20, s.push, 'push')}</g>` + pin({ x: px, y });
+  parts(s) {
+    const P = { x: 120 + s.pivot * U, y: 220 };
+    const on = (x: number, y: number) => ({ x: P.x + (x - P.x) * Math.cos(s.tilt) - (y - P.y) * Math.sin(s.tilt), y: P.y + (x - P.x) * Math.sin(s.tilt) + (y - P.y) * Math.cos(s.tilt) });
+    const start = on(120, 220);
+    const load = on(120, 200);
+    const push = on(520, 200);
+    return [beam(start.x, start.y, 0, 11, s.tilt), beam(P.x, P.y, -1, 4, Math.PI / 2), beam(P.x - 80, P.y + 120, -2, 5), pin({ x: P.x, y: P.y + 120 }, -1.5), pin(P, -0.5, true),
+      ...weights(load.x, load.y, 0, LOAD, 'out', -s.tilt), ...weights(push.x, push.y, 0, s.push, 'in', -s.tilt)];
   },
   facts: (s) => [[t('Load', 'Carga'), t(`${LOAD} blocks`, `${LOAD} bloques`)], [t('To balance it', 'Para equilibrar'), plural(leverEffort(LOAD, s.pivot, 10 - s.pivot), t('block', 'bloque'), t('blocks', 'bloques'))]],
   say(s) {
@@ -251,25 +246,15 @@ const corner: Lab = {
     { type: 'seg', key: 'out', label: t('Output', 'Sale'), options: teeth(12, 20) },
   ],
   step: spin,
-  draw(s) {
-    const ra = s.in * 4.4;
-    const rb = s.out * 4.4;
-    const P = { x: 350, y: 120 };
-    const k = 0.62;
-    const lines = (n: number, angle: number, line: (sin: number) => string) => {
-      let out = '';
-      for (let i = 0; i < n; i++) {
-        const a = angle + (i / n) * TAU;
-        if (Math.cos(a) > 0.02) out += `<path class="tooth-line" d="${line(Math.sin(a))}"/>`;
-      }
-      return out;
-    };
-    const A = `M${P.x - rb} ${P.y - ra}V${P.y + ra}L${P.x - rb * k} ${P.y + ra * k}V${P.y - ra * k}Z`;
-    const B = `M${P.x - rb} ${P.y + ra}H${P.x + rb}L${P.x + rb * k} ${P.y + ra * k}H${P.x - rb * k}Z`;
-    return rod(110, P.y, P.x - rb * k, P.y, 'in') + rod(P.x, P.y + ra * k, P.x, 340, 'out') +
-      `<path class="cone in" d="${A}"/>${lines(s.in, s.a, (v) => `M${P.x - rb} ${P.y + ra * v}L${P.x - rb * k} ${P.y + ra * k * v}`)}` +
-      `<path class="cone out" d="${B}"/>${lines(s.out, (s.a * s.in) / s.out, (v) => `M${P.x - rb * v} ${P.y + ra}L${P.x - rb * k * v} ${P.y + ra * k}`)}` +
-      text(110, P.y - 22, t('Input', 'Entrada'), 'in', 'start') + text(P.x + 20, 338, t('Output', 'Salida'), 'out', 'start');
+  parts(s) {
+    const ra = gearRadius(s.in);
+    const rb = gearRadius(s.out);
+    // Both gears point at the same corner: that is what makes their teeth meet.
+    return [
+      part(`bevel:${s.in}`, [-rb, 0, 0], { face: 'x', spin: -s.a, tone: 'in' }), part('axle:4', [-rb - 1.4, 0, 0], { face: 'x', spin: -s.a }),
+      part(`bevel:${s.out}`, [0, -ra, 0], { face: 'y', spin: (s.a * s.in) / s.out + Math.PI / s.out, tone: 'out' }), part('axle:4', [0, -ra - 1.4, 0], { face: 'y', spin: (s.a * s.in) / s.out }),
+      part('beam:3', [-rb - 1.6, -1, 0], { face: 'x', spin: Math.PI / 2 }), part('beam:3', [-1, -ra - 1.6, 0], { face: 'y' }),
+    ];
   },
   facts: (s) => [[t('The rotation', 'El giro'), t('Goes around the corner', 'Dobla la esquina')], [t('Speed', 'Velocidad'), times(speedRatio(s.in, s.out))], [t('Force', 'Fuerza'), times(speedRatio(s.out, s.in))]],
   say: (s) => `${t('The lying axle turns the standing one.', 'El eje acostado mueve al eje de pie.')} ${s.in === s.out ? t('With two equal gears, the speed stays the same.', 'Con dos iguales, la velocidad no cambia.') : t('And with different sizes, the speed changes too.', 'Y si los tamaños son distintos, también cambia la velocidad.')}`,
@@ -285,13 +270,14 @@ const wormLab: Lab = {
     if (!s.who) s.a += dt * 5;
     s.t += dt;
   },
-  draw(s) {
-    const r = gearRadius(s.out) * U;
-    const wy = 90;
-    const gy = wy + 20 + r;
+  parts(s) {
     const jam = s.who ? Math.sin(s.t * 22) * 0.012 : 0;
-    return rod(190, wy, 450, wy) + gear(320, gy, s.out, s.a / s.out + jam, s.who ? 'in' : 'out') + worm(320, wy, s.a, s.who ? 'out' : 'in') +
-      (s.who ? turn(320, gy, r + 24, 1, 'in blocked') + text(470, 96, t('Locked', 'Bloqueado'), 'out', 'start') : text(470, 96, t('Worm', 'Tornillo'), 'in', 'start'));
+    const wy = 120;
+    const gy = wy + 20 + gearRadius(s.out) * U;
+    const a = s.a / s.out + jam;
+    return [part('worm', at(320, wy, 0), { face: 'x', spin: -s.a, tone: s.who ? 'out' : 'in' }), part('axle:6', at(320, wy, 0), { face: 'x', spin: -s.a }),
+      gear(320, gy, 0, s.out, a, s.who ? 'in' : 'out'), axlePart(320, gy, -0.5, 3, a), beam(320, gy, -1, 3, Math.PI / 2),
+      turnArrow(320, gy, 0.5, gearRadius(s.out) + 0.5, 1, s.who ? 'in' : 'out')].slice(0, s.who ? 6 : 5);
   },
   facts: (s) => s.who
     ? [[t('The worm', 'El tornillo'), t('Does not move', 'No se mueve')], [t('Works as', 'Funciona como'), t('A brake', 'Freno')]]
@@ -307,11 +293,10 @@ const rackLab: Lab = {
   limit: (s) => 100 / (gearRadius(s.n) * U),
   step: (s, dt) => rackStep(s, dt),
   pivot: (s) => ({ x: 320, y: 240 - gearRadius(s.n) * U }),
-  draw(s) {
+  parts(s) {
     const r = gearRadius(s.n) * U;
     // The bottom of the pinion moves opposite to its top, so the rack goes the other way.
-    return rack(320, 240, 18, -s.a * r, 1, 'out') + `<path class="ground" d="M60 270H580"/>` + gear(320, 240 - r, s.n, s.a, 'in') +
-      arrow(250, 305, 190, 305, 'out') + arrow(390, 305, 450, 305, 'out');
+    return [part('rack:18', [(-s.a * r) / U, at(0, 240)[1], 0], { tone: 'out' }), box(320, 278, 0, [13, 0.2, 1.6]), gear(320, 240 - r, 0, s.n, s.a, 'in'), axlePart(320, 240 - r, -0.4, 3, s.a), beam(320, 240 - r, -1.1, 3, -Math.PI / 2)];
   },
   facts: (s) => [[t('One turn', 'Una vuelta'), t(`moves ${num(rackPerTurn(s.n) * 8, 0)} mm`, `mueve ${num(rackPerTurn(s.n) * 8, 0)} mm`)], [t('That is', 'Son'), t(`${num(rackPerTurn(s.n), 1)} spaces`, `${num(rackPerTurn(s.n), 1)} espacios`)]],
   say: () => t('A big pinion moves the rack farther on each turn. A small one pushes with more force and precision.', 'Un piñón grande la mueve más lejos en cada vuelta. Uno pequeño empuja con más fuerza y más precisión.'),
@@ -323,17 +308,13 @@ const crank: Lab = {
   controls: () => [{ type: 'seg', key: 'r', label: t('Crank', 'Manivela'), options: [[1, t('1 space', '1 espacio')], [2, t('2 spaces', '2 espacios')]] }],
   step: spin,
   pivot: () => ({ x: 190, y: 180 }),
-  draw(s) {
-    const O = { x: 190, y: 180 };
+  parts(s) {
+    const O = { x: 190, y: 200 };
     const tip = { x: O.x + s.r * U * Math.cos(s.a), y: O.y + s.r * U * Math.sin(s.a) };
-    const x = O.x + sliderPosition(s.a, s.r, 6) * U;
-    const S = { x, y: O.y };
+    const S = { x: O.x + sliderPosition(s.a, s.r, 6) * U, y: O.y };
     const track = O.x + 6 * U;
-    return `<rect class="solid" x="${track - 110}" y="206" width="220" height="16" rx="4"/><rect class="solid" x="${track - 110}" y="138" width="220" height="16" rx="4"/>` +
-      `<rect class="slider" x="${x - 34}" y="156" width="68" height="48" rx="8"/>` +
-      `<circle class="orbit" cx="${O.x}" cy="${O.y}" r="${s.r * U}"/>` +
-      beamTo(tip, S, 7) + beamTo(O, tip, s.r + 1, 'in') + pin(O) + pin(tip, 'free') + pin(S, 'free') +
-      measure(track - s.r * U, track + s.r * U, 262, t(`Travel: ${s.r * 2} spaces`, `Recorrido: ${s.r * 2} espacios`));
+    return [beam(O.x - U, O.y, -1, 11), beamTo(O, tip, 0, s.r + 1, 'in'), beamTo(tip, S, 1, 7), pin(O, -0.5), pin(tip, 0.5, true), pin(S, 0.5, true),
+      box(S.x, S.y, 0, [1.6, 1, 0.9], 'out'), box(track, S.y - 28, 0, [6, 0.3, 0.9]), box(track, S.y + 28, 0, [6, 0.3, 0.9])];
   },
   facts: (s) => [[t('Crank', 'Manivela'), plural(s.r, t('space', 'espacio'), t('spaces', 'espacios'))], [t('Travel', 'Recorrido'), t(`${s.r * 2} spaces`, `${s.r * 2} espacios`)]],
   say: () => t('You go around and the orange part goes back and forth. It always travels twice the length of the crank.', 'Tú das vueltas y la pieza naranja va y viene. Siempre recorre el doble del largo de la manivela.'),
@@ -347,21 +328,24 @@ const bridge: Lab = {
     { type: 'seg', key: 'tri', label: t('Structure', 'Estructura'), options: [[0, t('No triangles', 'Sin triángulos')], [1, t('With triangles', 'Con triángulos')]] },
     { type: 'range', key: 'load', label: t('Weight', 'Peso'), min: 0, max: 8 },
   ],
-  draw(s) {
+  parts(s) {
     const sag = s.tri ? 0 : s.load * 5;
-    const at = (i: number, top: boolean): Point => ({ x: 80 + i * 120, y: (top ? 120 : 240) + sag * [0, 0.72, 1, 0.72, 0][i] });
-    const line = (a: Point, b: Point, cls: string) => `<path class="bar ${cls}" d="M${a.x} ${a.y}L${b.x} ${b.y}"/>`;
-    let out = '';
-    for (let i = 0; i < 4; i++) {
-      out += line(at(i, false), at(i + 1, false), '');
-      if (s.tri) out += i < 2 ? line(at(i, false), at(i + 1, true), 'out') : line(at(i, true), at(i + 1, false), 'out');
-      if (!s.tri || (i > 0 && i < 3)) out += line(at(i, true), at(i + 1, true), '');
-      if (i > 0 || !s.tri) out += line(at(i, true), at(i, false), '');
+    const spot = (i: number, top: boolean): Point => ({ x: 80 + i * 120, y: (top ? 120 : 240) + sag * [0, 0.72, 1, 0.72, 0][i] });
+    const out: Part[] = [box(60, 300, 0, [2.6, 2.4, 5]), box(580, 300, 0, [2.6, 2.4, 5])];
+    for (const z of [-1.6, 1.6]) for (let i = 0; i < 4; i++) {
+      out.push(bar(spot(i, false), spot(i + 1, false), z, 'base'));
+      if (s.tri) out.push(i < 2 ? bar(spot(i, false), spot(i + 1, true), z, 'out') : bar(spot(i, true), spot(i + 1, false), z, 'out'));
+      if (!s.tri || (i > 0 && i < 3)) out.push(bar(spot(i, true), spot(i + 1, true), z, 'base'));
+      if (i > 0 || !s.tri) out.push(bar(spot(i, true), spot(i, false), z, 'base'));
+      if (!s.tri && i === 3) out.push(bar(spot(4, true), spot(4, false), z, 'base'));
     }
-    if (!s.tri) out += line(at(4, true), at(4, false), '');
-    for (let i = 0; i < 5; i++) out += pin(at(i, false)) + (s.tri && (i === 0 || i === 4) ? '' : pin(at(i, true)));
-    const mid = at(2, false);
-    return `<path class="solid" d="M40 262h80v70H40zM520 262h80v70h-80z"/>${out}${weights(mid.x, mid.y - 16, s.load, 'load')}`;
+    for (let i = 0; i < 4; i++) {
+      const a = spot(i, false);
+      const b = spot(i + 1, false);
+      out.push(box((a.x + b.x) / 2, (a.y + b.y) / 2, 0, [Math.hypot(b.x - a.x, b.y - a.y) / U, 0.15, 3.1], 'solid', -Math.atan2(b.y - a.y, b.x - a.x)));
+    }
+    const mid = spot(2, false);
+    return [...out, ...weights(mid.x, mid.y - 4, 0, s.load, 'in')];
   },
   facts: (s) => [[t('Weight', 'Peso'), plural(s.load, t('block', 'bloque'), t('blocks', 'bloques'))], [t('The bridge', 'El puente'), s.tri || !s.load ? t('Holds', 'Aguanta') : t('Sags', 'Se hunde')]],
   say: (s) => s.tri ? t('Each diagonal carries weight out toward the ends.', 'Cada diagonal reparte el peso hacia los extremos.') : t('There are only rectangles, and rectangles lean over.', 'Solo hay rectángulos, y los rectángulos se acuestan.'),
@@ -372,16 +356,13 @@ const fan: Lab = {
   controls: () => [{ type: 'seg', key: 'in', label: t('Crank gear', 'Engranaje de la manivela'), options: teeth(8, 24, 40) }],
   step: (s, dt) => { s.a += dt * 0.9; },
   pivot: (s) => ({ x: 380 - gearDistance(s.in, 8) * U, y: 180 }),
-  draw(s) {
+  parts(s) {
     const x = 380 - gearDistance(s.in, 8) * U;
     const b = meshAngle(s.a, s.in, 8);
-    let blades = '';
-    for (let i = 0; i < 3; i++) blades += `<path class="blade" transform="rotate(${i * 120})" d="M0 0C20-40 52-78 34-118C22-140-12-128-14-96C-16-60-6-30 0 0Z"/>`;
     const arm = Math.max(2, Math.ceil(gearRadius(s.in)));
     const handle = { x: x + arm * U * Math.cos(s.a), y: 180 + arm * U * Math.sin(s.a) };
-    return beam(380 - 4 * U, 180, 5) + beam(380, 180, 5, Math.PI / 2) + `<path class="ground" d="M140 366H560"/>` +
-      `<g transform="translate(380 180) rotate(${deg(b)})">${blades}</g>` + gear(380, 180, 8, b, 'out') + gear(x, 180, s.in, s.a, 'in') +
-      beamTo({ x, y: 180 }, handle, arm + 1, 'in') + pin(handle, 'free');
+    return [beam(220, 180, 0, 5), beam(380, 180, -1, 6, Math.PI / 2), box(340, 392, -0.5, [7, 0.25, 4]), gear(x, 180, 1, s.in, s.a, 'in'), axlePart(x, 180, 0.8, 4, s.a), gear(380, 180, 1, 8, b, 'out'), axlePart(380, 180, -0.4, 4, b),
+      beamTo({ x, y: 180 }, handle, 2, arm + 1, 'in'), pin(handle, 2.7, true), ...[0, 1, 2].map((i) => part('blade', at(380, 180, -1.9), { spin: -b + (i * TAU) / 3, tone: 'out' }))];
   },
   facts: (s) => [[t('One turn of yours', 'Una vuelta tuya'), plural(speedRatio(s.in, 8), t('turn of the blades', 'vuelta de las aspas'), t('turns of the blades', 'vueltas de las aspas'))]],
   say: (s) => s.in === 40 ? t('Big drives small: the blades spin five times faster than your hand.', 'Grande moviendo a pequeño: las aspas van cinco veces más rápido que tu mano.') : t('Try a bigger one and watch the blades.', 'Prueba con uno más grande y mira las aspas.'),
@@ -398,15 +379,14 @@ const crane: Lab = {
       s.a = clamp(s.a, 0, 120);
     }
   },
-  draw(s) {
+  parts(s) {
     const g = s.a / 24;
-    const rope = 275 - g * 24;
-    const crank = 26 * Math.cos(s.a);
-    return `<path class="ground" d="M80 366H560"/>` + beam(200, 340, 8, -Math.PI / 2) + beam(200, 60, 8, 0) + beamTo({ x: 200, y: 180 }, { x: 320, y: 60 }, 5) +
-      rod(110, 160, 330, 160) + `<path class="rod-edge" d="M110 160V${160 + crank}"/><circle class="knob" cx="110" cy="${160 + crank}" r="9"/>` +
-      `<path class="rope" d="M296 240A24 24 0 0 1 272 264M296 240L468 60A12 12 0 0 1 492 66V${rope}"/><circle class="pulley" cx="480" cy="62" r="13"/>` +
-      gear(272, 240, 24, g, 'out') + `<circle class="drum" cx="272" cy="240" r="24"/>` + worm(272, 160, s.a, 'in') +
-      `<rect class="weight load" x="462" y="${rope}" width="60" height="44" rx="5"/>`;
+    const load = 275 - g * 24;
+    return [box(280, 392, 0.5, [8, 0.3, 4]), beam(200, 370, 0, 9, -Math.PI / 2), beam(200, 50, 0, 8), beamTo({ x: 200, y: 170 }, { x: 320, y: 50 }, -1, 5, 'base'), pin({ x: 320, y: 50 }, -0.5), pin({ x: 200, y: 210 }, -0.5),
+      beam(200, 240, 0, 4), gear(272, 240, 1, 24, g, 'out'), axlePart(272, 240, 1.2, 4, g), part('rod', at(272, 240, 2.1), { scale: [1.1, 1.1, 1], tone: 'dark' }),
+      part('worm', at(272, 160, 1), { face: 'x', spin: -s.a, tone: 'in' }), part('axle:8', at(240, 160, 1), { face: 'x', spin: -s.a }), part('beam:2', at(90, 160, 1), { face: 'x', spin: -s.a, tone: 'in' }),
+      tube([at(286, 224, 2.1), at(470, 48, 2.1)], 'dark', 0.05), tube([at(492, 50, 2.1), at(492, load, 2.1)], 'dark', 0.05),
+      part('rod', at(478, 60, 2.1), { scale: [0.8, 0.8, 0.4], tone: 'base' }), axlePart(478, 50, 1, 3), box(492, load + 24, 2.1, [1.6, 1.2, 1.4], 'out')];
   },
   facts: (s) => [[t('The load', 'La carga'), s.go ? (s.dir > 0 ? t('Goes up', 'Sube') : t('Goes down', 'Baja')) : t('Stays still', 'Se queda quieta')], [t('Turns per turn', 'Vueltas por vuelta'), t('24 to 1', '24 a 1')]],
   say: (s) => s.go ? t('Many easy turns of the crank lift a heavy load little by little.', 'Muchas vueltas fáciles de la manivela levantan una carga pesada poco a poco.') : t('You let go and the load does not fall: the worm gear is the brake.', 'Soltaste la manivela y la carga no cae: el tornillo sin fin hace de freno.'),
@@ -421,33 +401,34 @@ const barrier: Lab = {
   step(s, dt) {
     s.tilt += ((s.up ? -1.05 : 0) - s.tilt) * Math.min(1, dt * 2.5);
   },
-  draw(s) {
+  parts(s) {
     const P = { x: 200, y: 240 };
     const end = { x: P.x - 80 * Math.cos(s.tilt), y: P.y - 80 * Math.sin(s.tilt) };
-    return `<path class="ground" d="M80 366H590"/>` + beam(P.x, 360 - 18, 4, -Math.PI / 2) + beam(P.x + 240, 342, 2, -Math.PI / 2) +
-      `<g transform="rotate(${deg(s.tilt)} ${P.x} ${P.y})">${beam(P.x - 80, P.y, 9, 0, 'out')}</g>` + pin(P, 'free') +
-      `<path class="rope" d="M${end.x} ${end.y}v14"/><rect class="weight push" x="${end.x - 24}" y="${end.y + 10}" width="48" height="${s.w * 5}" rx="3"/>` +
-      pin(end);
+    const h = 0.3 + s.w * 0.12;
+    return [box(320, 390, 0.5, [10, 0.25, 4]), beam(P.x, 360, 0, 4, -Math.PI / 2), beam(P.x + 240, 360, 0, 3, -Math.PI / 2),
+      beam(end.x, end.y, 1, 9, s.tilt, 'out'), pin(P, 0.5, true), pin(end, 1.5), box(end.x, end.y + h * 20 - 12, 2, [1.1, h, 0.9], 'in')];
   },
   facts: (s) => [[t('Counterweight', 'Contrapeso'), plural(s.w, t('block', 'bloque'), t('blocks', 'bloques'))], [t('Your effort', 'Tu esfuerzo'), s.w === 6 ? t('Almost none', 'Casi nada') : Math.abs(s.w - 6) <= 1 ? t('A little', 'Poco') : t('Quite a lot', 'Bastante')]],
   say: (s) => s.w < 6 ? t('The long side is heavier: you have to help it up.', 'La barrera larga pesa más: tienes que ayudarla a subir.') : s.w > 6 ? t('Now there is too much counterweight, and it is hard to lower.', 'Ahora sobra contrapeso y cuesta bajarla.') : t('With just the right weight, one finger moves it.', 'Con el peso justo la mueves con un dedo.'),
 };
 
 const steering: Lab = {
+  view: { yaw: 0.25, pitch: -0.7 },
   state: { a: 0, dir: 1 },
   controls: () => [{ type: 'range', key: 'a', label: t('Steering wheel', 'Volante'), min: -1.4, max: 1.4 }],
   limit: () => 1.4,
   step: pingPong(() => 1.4),
   pivot: () => ({ x: 320, y: 172 }),
-  draw(s) {
+  parts(s) {
     const dx = -s.a * gearRadius(8) * U;
-    const wheel = (x: number) => {
-      const angle = -Math.atan2(dx, 72);
-      return `<path class="bar in" d="M${x} 120L${x + dx} 192"/><rect class="tire" x="${x - 20}" y="66" width="40" height="108" rx="12" transform="rotate(${deg(angle)} ${x} 120)"/>${pin({ x, y: 120 }, 'free')}`;
-    };
-    return `<path class="bar" d="M150 120H490M320 120V330M190 330H450"/><rect class="tire" x="170" y="278" width="40" height="104" rx="12"/><rect class="tire" x="430" y="278" width="40" height="104" rx="12"/>` +
-      `<path class="bar out" d="M${150 + dx} 204H${490 + dx}"/>` + rack(320, 192, 12, dx, 1, 'out') + wheel(150) + wheel(490) +
-      gear(320, 172, 8, s.a, 'in') + pin({ x: 150 + dx, y: 196 }, 'free') + pin({ x: 490 + dx, y: 196 }, 'free') + text(320, 40, t('Front', 'Adelante')) + arrow(320, 84, 320, 54);
+    const lean = -Math.atan2(dx, 72);
+    const wheel = (x: number): Part[] => [
+      part('tire', at(x, 120, 0), { face: 'x', roll: -lean, tone: 'dark' }), bar({ x, y: 120 }, { x: x + dx, y: 196 }, 0.7, 'in', 0.16), pin({ x, y: 120 }, 0.6, true), pin({ x: x + dx, y: 196 }, 0.4, true),
+    ];
+    return [bar({ x: 170, y: 120 }, { x: 470, y: 120 }, -0.9, 'base'), bar({ x: 320, y: 120 }, { x: 320, y: 330 }, -0.9, 'base'), bar({ x: 190, y: 330 }, { x: 450, y: 330 }, 0, 'base'),
+      ...[180, 460].map((x) => part('tire', at(x, 330, 0), { face: 'x', tone: 'dark' })), bar({ x: 150 + dx, y: 206 }, { x: 490 + dx, y: 206 }, 0, 'out', 0.16),
+      part('rack:12', [dx / U, at(0, 192)[1], 0], { tone: 'out' }), ...wheel(150), ...wheel(490), gear(320, 172, 0, 8, s.a, 'in'), axlePart(320, 172, 1.2, 4, s.a), part('ring', at(320, 172, 3), { scale: [2.6, 2.6, 2], tone: 'in' }), beam(300, 172, 3, 2, s.a, 'in'),
+      label(320, 10, 0, t('Front', 'Adelante'))];
   },
   facts: (s) => [[t('The car goes', 'El auto gira'), Math.abs(s.a) < 0.15 ? t('Straight', 'Recto') : s.a > 0 ? t('Right', 'A la derecha') : t('Left', 'A la izquierda')]],
   say: () => t('The pinion slides the rack, and the rack pushes both wheels at once.', 'El piñón desliza la cremallera, y la cremallera empuja las dos ruedas a la vez.'),
@@ -458,17 +439,18 @@ const bird: Lab = {
   controls: () => [],
   step: (s, dt) => { s.a += dt * 2.2; },
   pivot: () => ({ x: 220, y: 270 }),
-  draw(s) {
+  parts(s) {
     const O = { x: 220, y: 270 };
     const P = { x: 380, y: 210 };
     const C = { x: O.x + U * Math.cos(s.a), y: O.y + U * Math.sin(s.a) };
     const Q = joint(P, 2 * U, C, 4 * U, -1);
     const neck = Math.atan2(P.y - Q.y, P.x - Q.x);
-    return `<path class="ground" d="M100 372H560"/>` +
-      `<path class="feather" d="M150 200C190 120 330 110 400 190C430 240 390 320 290 322C200 324 150 280 96 214Q124 214 150 200Z"/>` +
-      beam(270, 360, 2, -Math.PI / 2) + beam(330, 360, 2, -Math.PI / 2) +
-      beamTo(Q, P, 6) + beamTo(C, Q, 5) + beamTo(O, C, 2, 'in') + pin(O) + pin(C, 'free') + pin(Q, 'free') + pin(P, 'free') +
-      `<g transform="translate(${P.x + 120 * Math.cos(neck)} ${P.y + 120 * Math.sin(neck)}) rotate(${deg(neck) + 90})"><path class="beak" d="M30-16L82 6L28 18Z"/><circle class="head" r="38"/><circle class="eye" cx="12" cy="-8" r="6"/></g>`;
+    const head = { x: P.x + 125 * Math.cos(neck), y: P.y + 125 * Math.sin(neck) };
+    const ahead = neck + 1.75;
+    return [box(300, 382, 0, [8, 0.25, 4]), beam(O.x, 370, -1, 4, -Math.PI / 2), beam(P.x, 370, -1, 5, -Math.PI / 2), part('ball', at(290, 215, -2.3), { scale: [6.4, 3.8, 2], tone: 'green' }),
+      beamTo(Q, P, 0, 6), beamTo(C, Q, 1, 5), beamTo(O, C, 0, 2, 'in'), pin(O, -0.5), pin(C, 0.5, true), pin(Q, 0.5, true), pin(P, -0.5, true),
+      part('ball', at(head.x, head.y, 0), { scale: [1.9, 1.9, 1.9], tone: 'green' }), part('cone', at(head.x + 50 * Math.cos(ahead), head.y + 50 * Math.sin(ahead), 0), { face: 'x', roll: -ahead, scale: [0.8, 0.8, 1.2], tone: 'out' }),
+      ...[-0.75, 0.75].map((z) => part('ball', at(head.x + 16 * Math.cos(ahead - 0.7), head.y + 16 * Math.sin(ahead - 0.7), z), { scale: [0.4, 0.4, 0.4], tone: 'dark' }))];
   },
   facts: () => [[t('You make', 'Tú haces'), t('Turns', 'Vueltas')], [t('The bird', 'El pájaro'), t('Pecks', 'Picotea')]],
   say: () => t('The rod turns each spin into a push that comes and goes, and the neck is a lever that makes it bigger.', 'La biela convierte la vuelta en un empujón que va y viene, y el cuello es una palanca que lo agranda.'),

@@ -135,7 +135,7 @@ export const concepts: Concept[] = [
     short: ['What big and small gears are for.', 'Para qué sirven los engranajes grandes y pequeños.'],
     what: ['Small moves big: slow and strong. Big moves small: fast and weak. You never get both for free.', 'Pequeño mueve a grande: lento y fuerte. Grande mueve a pequeño: rápido y débil. Nunca te dan las dos cosas gratis.'],
     like: ['Bicycle gears: an easy one to climb slowly, a hard one to go fast.', 'Los cambios de la bici: uno suave para subir despacio, uno duro para ir rápido.'],
-    task: ['Try 8 → 40 and then 40 → 8. Follow the coloured dot with your eyes.', 'Prueba 8 → 40 y luego 40 → 8. Sigue con los ojos el punto de color.'],
+    task: ['Try 8 → 40 and then 40 → 8. Watch which one goes faster.', 'Prueba 8 → 40 y luego 40 → 8. Mira cuál va más rápido.'],
     hands: ['Mesh an 8 and a 24 on a beam, 2 spaces apart. Turn the 8 and count: three turns for each turn of the 24.', 'Junta un 8 y un 24 en una viga, a 2 espacios. Gira el 8 y cuenta: tres vueltas por cada vuelta del 24.'],
     oops: ['Is your motor or hand struggling? Put a small gear on your side and a big one on the other.', '¿A tu motor o a tu mano le cuesta? Pon un engranaje pequeño de tu lado y uno grande del otro.'],
   },
@@ -363,9 +363,6 @@ export const concepts: Concept[] = [
     },
   },
 ];
-
-/** The path for someone starting from zero. */
-export const course = ['beam', 'pin', 'triangle', 'free-pin', 'lever', 'axle', 'bush', 'gear', 'gears', 'crank', 'bird'];
 
 export const byId = new Map(concepts.map((c) => [c.id, c]));
 

@@ -4,8 +4,9 @@
 
 GearMynd teaches the basics behind beams, pins, gears and air-powered parts to people who know nothing about mechanics, children included. It is in English, with Spanish one click away.
 
+- **Start here**: the basics in 3D, one idea and one short sentence per screen.
 - **Pieces**: what each one is for.
-- **Movement**: what happens when you combine them. Every drawing moves and responds.
+- **Movement**: what happens when you combine them. Every drawing is in 3D: turn it, zoom in and move the blue parts.
 - **Air**: pneumatics from zero, in six exercises.
 - **Builds**: missions with hints instead of step-by-step instructions, plus an idea machine.
 - **Your set**: what to look for in some sets, and where to start.
@@ -40,11 +41,12 @@ npm run dev
 ## Add or change content
 
 - Texts: `src/content.ts`. Each one is a pair: `['English', 'Español']`. A concept lists the ones it goes with in `links`.
-- Moving drawings: `src/labs.ts` and `src/air.ts`, made with the parts in `src/draw.ts`.
+- First lessons: `src/lessons.ts`.
+- Moving drawings: `src/labs.ts` and `src/air.ts`. Each one is a list of 3D parts from `src/parts.ts`, shown by `src/stage.ts`.
 - Maths: `src/mech.ts`.
 
 ## Legal
 
-The code is under the [MIT license](LICENSE). All drawings and texts are original: please don't add official logos, photos, building instructions or text copied from other sites.
+The code is under the [MIT license](LICENSE). The 3D drawings use [three.js](https://threejs.org), also MIT (see `public/THIRD_PARTY_LICENSES.txt`). All drawings and texts are original: please don't add official logos, photos, building instructions or text copied from other sites.
 
 This is an independent project. LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize or endorse it. Other names belong to their owners.

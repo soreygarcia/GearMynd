@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { concepts, neighbors } from './content';
 import { STROKE, capacity, flow, pump } from './air';
 import { setLang } from './i18n';
+import { lessons } from './lessons';
+import { geometry, type Part } from './parts';
 import { labs } from './labs';
 import { TAU, fitsHoles, gearDistance, joint, leverEffort, meshAngle, sliderPosition, speedRatio } from './mech';
+
+/** Every number is real and every shape can be built. */
+function check(parts: Part[]) {
+  for (const p of parts) {
+    const numbers = [...p.at, ...p.scale, p.spin, p.roll, ...(p.path ?? []).flat()];
+    if (!numbers.every(Number.isFinite)) throw new Error(`Bad numbers in ${p.shape}`);
+    if (p.shape !== 'label' && !p.path) geometry(p);
+  }
+}
 
 describe('mechanics', () => {
   it('gets gear ratios and distances', () => {
@@ -98,10 +109,14 @@ describe('content', () => {
       for (const state of variants) {
         for (let i = 0; i < 90; i++) {
           lab.step?.(state, 0.1);
-          expect(lab.draw(state)).not.toMatch(/NaN|undefined|Infinity/);
+          check(lab.parts(state));
         }
         expect(JSON.stringify([lab.facts(state), lab.say(state)])).not.toMatch(/NaN|undefined|∞|null/);
       }
     }
+  });
+
+  it('draws every step of the first lessons', () => {
+    for (const lesson of lessons) for (const step of lesson.steps) for (let i = 0; i < 60; i++) check(step.parts(i * 0.15));
   });
 });
