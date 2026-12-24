@@ -1,0 +1,22 @@
+{
+  "name": "gearmynd",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Learn how the pieces and mechanisms work, then build your own ideas.",
+  "type": "module",
+  "license": "MIT",
+  "author": "soreygarcia",
+  "engines": { "node": "^20.19.0 || >=22.12.0" },
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "npm run build && node scripts/single-file.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

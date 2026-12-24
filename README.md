@@ -1,1 +1,50 @@
 # GearMynd
+
+**Learn what each building piece really does. Then build what you imagine, not what the booklet says.**
+
+GearMynd teaches the basics behind beams, pins, gears and air-powered parts to people who know nothing about mechanics, children included. It is in English, with Spanish one click away.
+
+- **Pieces**: what each one is for.
+- **Movement**: what happens when you combine them. Every drawing moves and responds.
+- **Air**: pneumatics from zero, in six exercises.
+- **Builds**: missions with hints instead of step-by-step instructions, plus an idea machine.
+- **Your set**: what to look for in some sets, and where to start.
+
+Every topic has something to try on screen, a comparison with daily life, a one-minute exercise with real pieces and what to check when it does not work. *Connections* shows each topic in the middle of the ones it goes with.
+
+It is a static site: no accounts, no database, no tracking. The browser only remembers the language and the theme.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 20.19+ or 22.12+.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Tests the maths, the content and every drawing |
+| `npm run build` | Builds the site into `dist/` |
+| `npm run build:single` | Also builds `dist-single/GearMynd.html`, the whole app in one file |
+
+## Publish on GitHub Pages
+
+1. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions** (one time only).
+2. Push to `main`. The workflow tests, builds and publishes the site.
+
+## Add or change content
+
+- Texts: `src/content.ts`. Each one is a pair: `['English', 'Español']`. A concept lists the ones it goes with in `links`.
+- Moving drawings: `src/labs.ts` and `src/air.ts`, made with the parts in `src/draw.ts`.
+- Maths: `src/mech.ts`.
+
+## Legal
+
+The code is under the [MIT license](LICENSE). All drawings and texts are original: please don't add official logos, photos, building instructions or text copied from other sites.
+
+This is an independent project. LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize or endorse it. Other names belong to their owners.
